@@ -5,23 +5,63 @@ import { SchedulingSettings } from './SchedulingSettings';
 import { fixtureApi, nativeFixture, bootstrapFixture, deckFixture } from '../../test/mockApi';
 import { profileFixture } from '../../test/profileFixtures';
 import { DeckPage } from '../cards/DeckPage';
-it('preserves collapsed deck-policy drafts and blocks card mutations until save or discard', async () => {
+
+it('keeps the deck-policy confirmation after loading the saved deck revision', async () => {
+  let deck = deckFixture;
+  const api = fixtureApi((r) => {
+    if (r.kind === 'getDeck') return { kind: r.kind, payload: deck };
+    if (r.kind === 'listProfiles') return { kind: r.kind, payload: [profileFixture] };
+    if (r.kind === 'saveDeckPolicy') {
+      deck = { ...deck, desiredRetention: r.payload.desiredRetention, revision: 'new-revision' };
+      return { kind: r.kind, payload: deck };
+    }
+  });
+  const user = userEvent.setup();
+  render(<DeckPage deckId="deck-1" api={api} native={nativeFixture} navigate={vi.fn()} />);
+  await user.type(await screen.findByLabelText('الاحتفاظ لهذه المجموعة (٪)'), '85');
+  await user.click(screen.getByRole('button', { name: 'حفظ إعدادات المجموعة' }));
+  expect(await screen.findByText('حُفظت إعدادات المجموعة.')).toBeVisible();
+  expect(screen.getByLabelText('الاحتفاظ لهذه المجموعة (٪)')).toHaveValue(85);
+  expect(screen.getByRole('button', { name: 'بدء المراجعة' })).toBeEnabled();
+});
+
+it('blocks card mutations while deck-policy edits are unsaved and restores them after discard', async () => {
   const api = fixtureApi((r) => {
     if (r.kind === 'getDeck') return { kind: r.kind, payload: deckFixture };
     if (r.kind === 'listProfiles') return { kind: r.kind, payload: [profileFixture] };
   });
   const user = userEvent.setup();
   render(<DeckPage deckId="deck-1" api={api} native={nativeFixture} navigate={vi.fn()} />);
-  await screen.findByRole('heading', { name: 'طب' });
-  await user.click(screen.getByText('الجدولة والتحسين'));
-  await user.type(screen.getByLabelText('الاحتفاظ لهذه المجموعة (٪)'), '85');
+  await user.type(await screen.findByLabelText('الاحتفاظ لهذه المجموعة (٪)'), '85');
   expect(screen.getByRole('button', { name: 'إنشاء بطاقة' })).toBeDisabled();
-  await user.click(screen.getByText('الجدولة والتحسين'));
   expect(screen.getByRole('button', { name: 'بدء المراجعة' })).toBeDisabled();
-  await user.click(screen.getByText('الجدولة والتحسين'));
   expect(screen.getByLabelText('الاحتفاظ لهذه المجموعة (٪)')).toHaveValue(85);
   await user.click(screen.getByRole('button', { name: 'تجاهل تعديلات المجموعة' }));
   expect(screen.getByRole('button', { name: 'إنشاء بطاقة' })).toBeEnabled();
+});
+
+it('preserves a deck-policy draft and its base revision across background refreshes', async () => {
+  const savePolicy = vi.fn();
+  const api = fixtureApi((r) => {
+    if (r.kind === 'saveDeckPolicy') {
+      savePolicy(r.payload);
+      throw { code: 'conflict' };
+    }
+  });
+  const user = userEvent.setup();
+  const props = { api, onSaved: vi.fn(), navigate: vi.fn() };
+  const view = render(<SchedulingSettings deck={deckFixture} {...props} />);
+  await user.type(screen.getByLabelText('الاحتفاظ لهذه المجموعة (٪)'), '85');
+  const refreshed = { ...deckFixture, revision: 'new-revision', desiredRetention: 0.94 };
+  view.rerender(<SchedulingSettings deck={refreshed} {...props} />);
+  expect(screen.getByLabelText('الاحتفاظ لهذه المجموعة (٪)')).toHaveValue(85);
+  await user.click(screen.getByRole('button', { name: 'حفظ إعدادات المجموعة' }));
+  expect(savePolicy).toHaveBeenCalledWith(
+    expect.objectContaining({ expectedRevision: deckFixture.revision, desiredRetention: 0.85 }),
+  );
+  expect(screen.getByRole('alert')).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'تجاهل تعديلات المجموعة' }));
+  expect(screen.getByLabelText('الاحتفاظ لهذه المجموعة (٪)')).toHaveValue(94);
 });
 it('exposes all settings with approved limits, native read-only information and explicit defaults', async () => {
   const calls: unknown[] = [];
@@ -37,8 +77,7 @@ it('exposes all settings with approved limits, native read-only information and 
   expect(screen.getByLabelText('الاحتفاظ المطلوب (٪)')).toHaveValue(90);
   expect(screen.getByLabelText('الاحتفاظ المطلوب (٪)')).toHaveAttribute('min', '70');
   expect(screen.getByLabelText('الاحتفاظ المطلوب (٪)')).toHaveAttribute('max', '99');
-  expect(screen.getByLabelText('الحد الأدنى للفاصل (ثانية)')).not.toBeVisible();
-  await user.click(screen.getByText('إعدادات متقدمة'));
+  expect(screen.getByLabelText('الحد الأدنى للفاصل (ثانية)')).toBeVisible();
   expect(screen.getByLabelText('الحد الأدنى للفاصل (ثانية)')).toHaveAttribute('min', '10');
   expect(screen.getByLabelText('الحد الأدنى للفاصل (ثانية)')).toHaveAttribute('max', '3600');
   expect(screen.getByLabelText('الحد الأقصى للفاصل (يوم)')).toHaveValue(36500);

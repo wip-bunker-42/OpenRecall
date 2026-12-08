@@ -9,6 +9,7 @@ import { Dialog } from '../../components/Dialog';
 import { FormErrors } from '../../components/FormErrors';
 import { StatusRegion } from '../../components/StatusRegion';
 import { numeric } from '../../shared/forms';
+import { focusSubmitter } from '../../shared/focus';
 import { useUnsaved } from '../../app/unsaved';
 import { TrainingPanel } from './TrainingPanel';
 import { AssignmentDialog } from './AssignmentDialog';
@@ -27,7 +28,7 @@ export function ProfileEditor({
   profile: ProfileDetail;
   decks: DeckDetail[];
   api: Api;
-  onChanged: () => void | Promise<void>;
+  onChanged: (focusSummary?: boolean) => void | Promise<void>;
 }) {
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -38,6 +39,8 @@ export function ProfileEditor({
   const [add, setAdd] = useState('');
   const [trainingOpen, setTrainingOpen] = useState(false);
   const [message, setMessage] = useState('');
+  const [nameMessage, setNameMessage] = useState('');
+  const [configMessage, setConfigMessage] = useState('');
   const [renameChanged, setRenameChanged] = useState(false);
   const [configChanged, setConfigChanged] = useState(false);
   const [draftKey, setDraftKey] = useState(0);
@@ -56,8 +59,10 @@ export function ProfileEditor({
     [renameDirty, configDirty],
   );
   async function rename(name: string) {
+    if (busy || configChanged) return;
     setBusy(true);
     setError(null);
+    setNameMessage('جارٍ حفظ اسم النموذج…');
     try {
       await api.call('renameProfile', {
         profileId: profile.id,
@@ -65,10 +70,13 @@ export function ProfileEditor({
         expectedRevision: profile.revision,
       });
       renameDirty(false);
-      await onChanged();
+      setNameMessage('حُفظ اسم النموذج.');
+      await Promise.resolve()
+        .then(() => onChanged())
+        .catch(setError);
       setRenameChanged(false);
-      setMessage('حُفظ اسم النموذج.');
     } catch (e) {
+      setNameMessage('');
       setError(e);
     } finally {
       setBusy(false);
@@ -77,6 +85,7 @@ export function ProfileEditor({
   async function saveConfig(config: TrainingConfig) {
     setBusy(true);
     setError(null);
+    setConfigMessage('جارٍ حفظ إعدادات التدريب…');
     try {
       await api.call('saveTrainingConfig', {
         profileId: profile.id,
@@ -86,16 +95,21 @@ export function ProfileEditor({
       configDirty(false);
       setConfirmation(null);
       setConfigChanged(false);
-      await onChanged();
-      setMessage('حُفظت إعدادات التدريب. الأوزان الحالية لم تتغير.');
+      setConfigMessage('حُفظت إعدادات التدريب.');
+      await Promise.resolve()
+        .then(() => onChanged())
+        .catch(setError);
     } catch (e) {
+      setConfigMessage('');
       setError(e);
     } finally {
       setBusy(false);
     }
   }
   function readConfig(data: FormData) {
+    if (busy || renameChanged) return;
     setError(null);
+    setConfigMessage('');
     try {
       const config: TrainingConfig = {
         numEpochs: numeric(data, 'numEpochs', 1, 100, true, true),
@@ -138,7 +152,7 @@ export function ProfileEditor({
           expectedDeckRevision: confirmation.deck.revision,
         });
       setConfirmation(null);
-      await onChanged();
+      await onChanged(true);
       setMessage('حُفظ التغيير.');
     } catch (e) {
       setError(e);
@@ -164,21 +178,23 @@ export function ProfileEditor({
   return (
     <>
       <FormErrors error={error} />
-      <StatusRegion message={message} />
+      <StatusRegion message={message} feedback />
       <form
-        key={`name-${nameView.revision}-${draftKey}`}
         noValidate
         onInput={() => {
+          setNameMessage('');
           if (!renameChanged) renameBaseline.current = profile;
           renameDirty(true);
           setRenameChanged(true);
         }}
         onSubmit={(e) => {
           e.preventDefault();
+          focusSubmitter(e.nativeEvent);
           void rename(String(new FormData(e.currentTarget).get('name')));
         }}
       >
         <Field
+          key={`${nameView.revision}-${draftKey}`}
           name="name"
           disabled={busy || configChanged}
           label="اسم نموذج التحسين"
@@ -188,9 +204,12 @@ export function ProfileEditor({
           dir="auto"
           error={error}
         />
-        <button disabled={busy || configChanged} type="submit">
-          حفظ اسم النموذج
-        </button>
+        <div className="actions">
+          <button disabled={configChanged} aria-disabled={busy || configChanged} type="submit">
+            حفظ اسم النموذج
+          </button>
+          <StatusRegion message={nameMessage} feedback />
+        </div>
       </form>
       <p>{number(linked.length)} مجموعة مرتبطة بهذا النموذج.</p>
       <ul>
@@ -227,19 +246,20 @@ export function ProfileEditor({
           تلقائيًا.
         </p>
         <form
-          key={`${configView.revision}-${draftKey}`}
           noValidate
           onInput={() => {
+            setConfigMessage('');
             if (!configChanged) configBaseline.current = profile;
             configDirty(true);
             setConfigChanged(true);
           }}
           onSubmit={(e) => {
             e.preventDefault();
+            focusSubmitter(e.nativeEvent);
             readConfig(new FormData(e.currentTarget));
           }}
         >
-          <fieldset disabled={busy || renameChanged}>
+          <fieldset key={`${configView.revision}-${draftKey}`} disabled={busy || renameChanged}>
             <legend>تكوين محرك FSRS-7</legend>
             <label>
               <input
@@ -314,10 +334,18 @@ export function ProfileEditor({
               help="من 0.1 إلى 5. يضبط قوة الانتظام في التدريب، ولا يغيّر وزن المراجعات حسب حداثتها."
               error={error}
             />
-            <button type="submit" className="primary">
+          </fieldset>
+          <div className="actions">
+            <button
+              type="submit"
+              className="primary"
+              disabled={renameChanged}
+              aria-disabled={busy || renameChanged}
+            >
               حفظ إعدادات التدريب
             </button>
-          </fieldset>
+            <StatusRegion message={configMessage} feedback />
+          </div>
         </form>
       </Disclosure>
       <details className="disclosure" onToggle={(e) => setTrainingOpen(e.currentTarget.open)}>
@@ -329,7 +357,7 @@ export function ProfileEditor({
               profileId={profile.id}
               api={api}
               configurationDirty={hasDraft}
-              onApplied={() => onChanged()}
+              onApplied={() => onChanged(true)}
             />
           )}
         </div>
@@ -417,7 +445,7 @@ export function ProfileEditor({
           onSaved={async () => {
             setAssignment(null);
             setAdd('');
-            await onChanged();
+            await onChanged(true);
           }}
         />
       )}

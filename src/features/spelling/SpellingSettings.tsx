@@ -69,8 +69,10 @@ export function SpellingSettings({
   }
   async function save(rescan: boolean) {
     if (!config || actionBusy) return;
+    if (rescan ? draft || !config.sourceDeckId : !draft || !source) return;
     setBusy(true);
     setError(null);
+    setMessage('');
     ++readVersion.current;
     try {
       const input = { deckId: deck.id, expectedRevision: config.revision };
@@ -84,7 +86,8 @@ export function SpellingSettings({
       setDirty(false);
       setConfig(result.config);
       setSource(result.config.sourceDeckId ?? '');
-      setMessage(`أُضيفت ${number(result.addedWords)} كلمة. الكلمات السابقة وتقدمها محفوظان.`);
+      const action = rescan ? 'اكتمل فحص المصدر.' : 'حُفظ مصدر الكلمات.';
+      setMessage(`${action} أُضيفت ${number(result.addedWords)} كلمة.`);
       await changed();
     } catch (e) {
       if (mounted.current) setError(e);
@@ -94,8 +97,7 @@ export function SpellingSettings({
   }
   return (
     <>
-      <FormErrors error={error} />
-      <StatusRegion message={message} />
+      <FormErrors error={error} focus={Boolean(config)} />
       {Boolean(error) && !config && (
         <button
           disabled={busy}
@@ -145,6 +147,7 @@ export function SpellingSettings({
                 disabled={actionBusy}
                 onChange={(e) => {
                   setSource(e.target.value);
+                  setMessage('');
                   dirty.current = true;
                   setDraft(true);
                   setDirty(true);
@@ -159,12 +162,17 @@ export function SpellingSettings({
               </select>
             </label>
             <div className="actions">
-              <button type="submit" disabled={actionBusy || !source || !draft}>
+              <button
+                type="submit"
+                disabled={disabled || excludedBusy || !source}
+                aria-disabled={actionBusy || !source || !draft}
+              >
                 حفظ المصدر
               </button>
               <button
                 type="button"
-                disabled={actionBusy || draft || !config.sourceDeckId}
+                disabled={disabled || excludedBusy || draft || !config.sourceDeckId}
+                aria-disabled={busy}
                 onClick={() => void save(true)}
               >
                 فحص المصدر مجددًا
@@ -185,6 +193,10 @@ export function SpellingSettings({
                 </button>
               )}
             </div>
+            <StatusRegion
+              message={busy && !message ? 'جارٍ تحديث مصدر الكلمات…' : message}
+              feedback
+            />
           </form>
           <details
             className="disclosure"

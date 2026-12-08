@@ -113,7 +113,6 @@ it('keeps restore completion and the safety export available after returning to 
   render(<App api={fixtureApi()} native={native} />);
   await screen.findByRole('button', { name: 'إنشاء مجموعة' });
   await user.click(screen.getByRole('button', { name: 'الإعدادات' }));
-  await user.click(await screen.findByText('النسخ الاحتياطي والاستعادة'));
   await user.click(screen.getByRole('button', { name: 'اختيار نسخة للاستعادة' }));
   const dialog = await screen.findByRole('dialog', { name: 'معاينة الاستعادة' });
   await user.click(within(dialog).getByLabelText('أوافق على استبدال جميع بيانات المكتبة الحالية'));

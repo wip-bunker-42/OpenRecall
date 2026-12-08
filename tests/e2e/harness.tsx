@@ -77,7 +77,12 @@ const api = createApi(async (r) => {
       payload = { id: r.payload.deckId };
       break;
     case 'listCards': {
-      const items = cards.filter((c) => c.deckId === r.payload.deckId);
+      const query = r.payload.query.toLocaleLowerCase();
+      const items = cards.filter(
+        (c) =>
+          c.deckId === r.payload.deckId &&
+          c.forms.some((form) => form.front.toLocaleLowerCase().includes(query)),
+      );
       payload = { items, total: items.length, page: 1, pageSize: 20 };
       break;
     }
@@ -221,7 +226,7 @@ const api = createApi(async (r) => {
       payload = bootstrapFixture.settings;
       break;
     case 'saveSettings':
-      settings = r.payload.settings;
+      settings = { ...r.payload.settings, revision: crypto.randomUUID() };
       payload = settings;
       break;
     case 'getDeckStatistics':

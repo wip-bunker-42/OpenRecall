@@ -60,11 +60,9 @@ test('spelling focus, disposable input, saved context, direct grade, filter and 
 });
 test('generated word exclusion and source deletion remain accessible', async ({ app }) => {
   await create(app);
-  await app.getByText('البطاقات', { exact: true }).click();
   await app.getByRole('button', { name: 'حذف البطاقة ١', exact: true }).click();
   await audit(app, 'spelling-word-delete');
   await app.getByRole('button', { name: 'حذف البطاقة نهائيًا' }).click();
-  await app.getByText('مصدر كلمات الكتابة', { exact: true }).click();
   await expect(app.getByLabel('المجموعة المصدر')).toHaveValue('deck-1');
   await app.getByText('الكلمات المستبعدة', { exact: true }).click();
   await expect(app.getByRole('button', { name: 'السماح بجمع english مجددًا' })).toBeVisible();
@@ -75,7 +73,6 @@ test('generated word exclusion and source deletion remain accessible', async ({ 
   await app.getByRole('button', { name: 'حذف طب', exact: true }).click();
   await app.getByRole('button', { name: 'حذف المجموعة نهائيًا' }).click();
   await app.getByRole('button', { name: 'فتح مجموعة التدرب على الكتابة' }).click();
-  await app.getByText('مصدر كلمات الكتابة', { exact: true }).click();
   await expect(app.getByText(/حُذفت المجموعة المصدر/)).toBeVisible();
   await audit(app, 'spelling-source-deleted');
 });

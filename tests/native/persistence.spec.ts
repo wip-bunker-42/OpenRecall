@@ -20,6 +20,8 @@ describe('real native persistence', () => {
     await audit('native-card-editor');
     await click('حفظ البطاقة');
     await expect($('dialog')).not.toExist();
+    await expect($('p=حُفظت البطاقة.')).toBeDisplayed();
+    await expect($('input[type="search"]')).toBeDisplayed();
     await click('استيراد بطاقات JSON');
     await click('اختيار ملف JSON');
     await click('فحص JSON');

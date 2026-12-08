@@ -157,7 +157,7 @@ it('announces required fields without submitting and confirms discarding edits',
   await user.click(screen.getByRole('button', { name: 'تجاهل التغييرات' }));
   expect(cancel).toHaveBeenCalled();
 });
-it('loads paginated literal multilingual cards only when the closed card section opens', async () => {
+it('loads paginated literal multilingual cards immediately on opening a collection', async () => {
   const calls: unknown[] = [];
   const api = fixtureApi((r) => {
     calls.push(r);
@@ -171,8 +171,7 @@ it('loads paginated literal multilingual cards only when the closed card section
   const user = userEvent.setup();
   render(<DeckPage deckId="deck-1" api={api} native={nativeFixture} navigate={vi.fn()} />);
   await screen.findByRole('heading', { name: 'طب', level: 1 });
-  expect(calls).not.toContainEqual(expect.objectContaining({ kind: 'listCards' }));
-  await user.click(screen.getByText('البطاقات'));
+  expect(calls).toContainEqual(expect.objectContaining({ kind: 'listCards' }));
   const content = await screen.findByText('<h1>مرحبا</h1>');
   expect(content).toHaveAttribute('dir', 'auto');
   expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);

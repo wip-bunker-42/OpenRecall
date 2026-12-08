@@ -33,7 +33,6 @@ it('announces export only after finalize and reveals only its export ID', async 
   };
   const user = userEvent.setup();
   render(<BackupPanel native={native} onRestored={vi.fn()} />);
-  await user.click(screen.getByText('النسخ الاحتياطي والاستعادة'));
   await user.click(screen.getByRole('button', { name: 'تصدير جميع البيانات' }));
   expect(screen.queryByText('اكتمل تصدير النسخة الاحتياطية.')).not.toBeInTheDocument();
   finish(report);
@@ -50,7 +49,6 @@ it('previews counts and requires replacement confirmation; disk failure keeps th
   };
   const user = userEvent.setup();
   render(<BackupPanel native={native} onRestored={onRestored} />);
-  await user.click(screen.getByText('النسخ الاحتياطي والاستعادة'));
   await user.click(screen.getByRole('button', { name: 'اختيار نسخة للاستعادة' }));
   const dialog = await screen.findByRole('dialog', { name: 'معاينة الاستعادة' });
   expect(within(dialog).getByText('24')).toBeInTheDocument();
@@ -78,7 +76,6 @@ it('preserves preview on cancelled replacement choice, refreshes conflict, and r
   };
   const user = userEvent.setup();
   render(<BackupPanel native={native} onRestored={onRestored} />);
-  await user.click(screen.getByText('النسخ الاحتياطي والاستعادة'));
   await user.click(screen.getByRole('button', { name: 'اختيار نسخة للاستعادة' }));
   await user.click(screen.getByRole('button', { name: 'اختيار ملف آخر أو تحديث المعاينة' }));
   expect(screen.getByRole('dialog')).toBeInTheDocument();

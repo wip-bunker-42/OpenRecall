@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import type { Api, NativeApi } from '../../shared/api';
 import type { Navigate } from '../../app/navigation';
 import type { Settings } from '../../shared/generated/Settings';
@@ -9,6 +9,7 @@ import { Disclosure } from '../../components/Disclosure';
 import { FormErrors } from '../../components/FormErrors';
 import { StatusRegion } from '../../components/StatusRegion';
 import { numeric, validation } from '../../shared/forms';
+import { focusSubmitter } from '../../shared/focus';
 import { useUnsaved } from '../../app/unsaved';
 import { BackupPanel } from '../backup/BackupPanel';
 import { UpdatePanel } from '../updates/UpdatePanel';
@@ -23,12 +24,15 @@ function SettingsForm({
 }) {
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
   const [initial, setInitial] = useState(settings);
   const [formKey, setFormKey] = useState(0);
   const { setDirty } = useUnsaved();
   useEffect(() => () => setDirty(false), [setDirty]);
   async function save(data: FormData) {
+    if (busy) return;
     setError(null);
+    setMessage('');
     try {
       const timezone = String(data.get('timezone') ?? '').trim();
       if (!timezone) validation('timezone', 'invalidTimezone');
@@ -48,13 +52,18 @@ function SettingsForm({
         pageSize: Number(data.get('pageSize')),
       };
       setBusy(true);
+      setMessage('جارٍ حفظ الإعدادات…');
       const saved = await api.call('saveSettings', {
         settings: draft,
         expectedRevision: settings.revision,
       });
+      setInitial(saved);
+      setFormKey((n) => n + 1);
       setDirty(false);
+      setMessage('حُفظت الإعدادات.');
       onSaved(saved);
     } catch (e) {
+      setMessage('');
       setError(e);
     } finally {
       setBusy(false);
@@ -63,6 +72,7 @@ function SettingsForm({
   async function defaults() {
     setBusy(true);
     setError(null);
+    setMessage('');
     try {
       const defaults = await api.call('getDefaultSettings', {});
       setInitial({ ...defaults, revision: settings.revision });
@@ -75,17 +85,19 @@ function SettingsForm({
     }
   }
   return (
-    <>
-      <FormErrors error={error} />
-      <form
-        key={formKey}
-        noValidate
-        onInput={() => setDirty(true)}
-        onSubmit={(e) => {
-          e.preventDefault();
-          void save(new FormData(e.currentTarget));
-        }}
-      >
+    <form
+      noValidate
+      onInput={() => {
+        setMessage('');
+        setDirty(true);
+      }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        focusSubmitter(e.nativeEvent);
+        void save(new FormData(e.currentTarget));
+      }}
+    >
+      <Fragment key={formKey}>
         <fieldset disabled={busy}>
           <legend>تفضيلات المذاكرة</legend>
           <Field
@@ -151,58 +163,59 @@ function SettingsForm({
             </select>
           </label>
         </fieldset>
-        <Disclosure title="إعدادات متقدمة">
-          <fieldset disabled={busy}>
-            <legend>حدود الجدولة العامة</legend>
-            <Field
-              name="minIntervalSeconds"
-              label="الحد الأدنى للفاصل (ثانية)"
-              type="number"
-              min={10}
-              max={3600}
-              step={1}
-              defaultValue={initial.minIntervalSeconds}
-              error={error}
-              help="من ١٠ إلى ٣٦٠٠ ثانية. تُطبّق الحدود على اقتراح FSRS نفسه، دون جدول تعلّم منفصل."
-            />
-            <Field
-              name="maxIntervalDays"
-              label="الحد الأقصى للفاصل (يوم)"
-              type="number"
-              min={1}
-              max={36500}
-              step={1}
-              defaultValue={initial.maxIntervalDays}
-              error={error}
-              help="من يوم واحد إلى ٣٦٥٠٠ يوم."
-            />
-          </fieldset>
-        </Disclosure>
-        <div className="actions">
-          <button className="primary" type="submit" disabled={busy}>
-            حفظ الإعدادات
-          </button>
-          <button type="button" disabled={busy} onClick={() => void defaults()}>
-            استعادة القيم الافتراضية
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              setInitial(settings);
-              setFormKey((n) => n + 1);
-              setError(null);
-              setDirty(false);
-            }}
-          >
-            التراجع إلى القيم المحفوظة
-          </button>
-        </div>
-        <p className="muted">
-          استعادة القيم الافتراضية تعدّل الحقول فقط. اضغط حفظ الإعدادات لتطبيقها.
-        </p>
-      </form>
-    </>
+        <fieldset disabled={busy}>
+          <legend>حدود الجدولة العامة</legend>
+          <Field
+            name="minIntervalSeconds"
+            label="الحد الأدنى للفاصل (ثانية)"
+            type="number"
+            min={10}
+            max={3600}
+            step={1}
+            defaultValue={initial.minIntervalSeconds}
+            error={error}
+            help="من ١٠ إلى ٣٦٠٠ ثانية. تُطبّق الحدود على اقتراح FSRS نفسه، دون جدول تعلّم منفصل."
+          />
+          <Field
+            name="maxIntervalDays"
+            label="الحد الأقصى للفاصل (يوم)"
+            type="number"
+            min={1}
+            max={36500}
+            step={1}
+            defaultValue={initial.maxIntervalDays}
+            error={error}
+            help="من يوم واحد إلى ٣٦٥٠٠ يوم."
+          />
+        </fieldset>
+      </Fragment>
+      <FormErrors error={error} />
+      <div className="actions">
+        <button className="primary" type="submit" aria-disabled={busy}>
+          حفظ الإعدادات
+        </button>
+        <StatusRegion message={message} feedback />
+        <button type="button" disabled={busy} onClick={() => void defaults()}>
+          استعادة القيم الافتراضية
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setInitial(settings);
+            setFormKey((n) => n + 1);
+            setError(null);
+            setMessage('');
+            setDirty(false);
+          }}
+        >
+          التراجع إلى القيم المحفوظة
+        </button>
+      </div>
+      <p className="muted">
+        استعادة القيم الافتراضية تعدّل الحقول فقط. اضغط حفظ الإعدادات لتطبيقها.
+      </p>
+    </form>
   );
 }
 export function SettingsPage({
@@ -221,7 +234,6 @@ export function SettingsPage({
   const [settings, setSettings] = useState<Settings | null>(null);
   const [info, setInfo] = useState<SystemInfo | null>(null);
   const [error, setError] = useState<unknown>(null);
-  const [message, setMessage] = useState('');
   useEffect(() => {
     let current = true;
     void api
@@ -248,17 +260,14 @@ export function SettingsPage({
   return (
     <>
       <h1 tabIndex={-1}>الإعدادات</h1>
-      <StatusRegion message={message} />
       <FormErrors error={error} />
       {settings ? (
         <SettingsForm
-          key={settings.revision}
           settings={settings}
           api={api}
           onSaved={(s) => {
             setSettings(s);
-            setMessage('حُفظت الإعدادات.');
-            void Promise.resolve(onSaved?.()).catch(setError);
+            void Promise.resolve().then(onSaved).catch(setError);
           }}
         />
       ) : (

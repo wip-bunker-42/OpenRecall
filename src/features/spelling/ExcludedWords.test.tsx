@@ -37,7 +37,6 @@ it('loads excluded words only when opened and explicitly allows collecting them 
   render(
     <DeckPage deckId={spellingDeck.id} api={api} native={nativeFixture} navigate={() => {}} />,
   );
-  await user.click(await screen.findByText('مصدر كلمات الكتابة'));
   await screen.findByLabelText('المجموعة المصدر');
   expect(calls).not.toContainEqual(expect.objectContaining({ kind: 'listSpellingExclusions' }));
   await user.click(screen.getByText('الكلمات المستبعدة'));
