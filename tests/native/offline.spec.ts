@@ -10,7 +10,6 @@ describe('real offline editing, profiles and portable restore', () => {
     await fields[0].setValue('مؤقت');
     await fields[1].setValue('answer');
     await click('حفظ البطاقة');
-    await $('summary=البطاقات').click();
     await expect($('p=مؤقت')).toBeDisplayed();
     const row = await containing('li.collection', 'مؤقت');
     await row.$('button:not(.danger)').click();
@@ -18,6 +17,7 @@ describe('real offline editing, profiles and portable restore', () => {
     await click('حفظ البطاقة');
     await expect($('p=بطاقة معدلة')).toBeDisplayed();
     const edited = await containing('li.collection', 'بطاقة معدلة');
+    await expect(edited.$('p=حُفظت البطاقة.')).toBeDisplayed();
     await edited.$('button.danger').click();
     await click('حذف البطاقة نهائيًا');
     await expect($('p=بطاقة معدلة')).not.toExist();
@@ -46,7 +46,6 @@ describe('real offline editing, profiles and portable restore', () => {
   });
   it('exports real data, verifies the payload, restores after deletion, then tolerates an offline updater check', async () => {
     await click('الإعدادات');
-    await $('summary=النسخ الاحتياطي والاستعادة').click();
     await click('تصدير جميع البيانات');
     await expect($('p=اكتمل تصدير النسخة الاحتياطية.')).toBeDisplayed();
     const path = await $('.result p[dir="auto"]').getText();
@@ -58,7 +57,6 @@ describe('real offline editing, profiles and portable restore', () => {
     await click('حذف المجموعة نهائيًا');
     await expect($('button=اختبار أصلي')).not.toExist();
     await click('الإعدادات');
-    await $('summary=النسخ الاحتياطي والاستعادة').click();
     await click('اختيار نسخة للاستعادة');
     await expect($('h2=معاينة الاستعادة')).toBeDisplayed();
     await audit('native-restore-preview');
@@ -69,7 +67,6 @@ describe('real offline editing, profiles and portable restore', () => {
     await expect($('p=تمت استعادة النسخة الاحتياطية.')).toBeDisplayed();
     await audit('native-restored');
     await click('الإعدادات');
-    await $('summary=تحديث التطبيق').click();
     await click('التحقق من وجود تحديث');
     await expect($('[role="alert"]')).toBeDisplayed();
     await click('المجموعات');

@@ -4,7 +4,6 @@ import type { ExportReport } from '../../shared/generated/ExportReport';
 import type { RestorePreview } from '../../shared/generated/RestorePreview';
 import type { RestoreReport } from '../../shared/generated/RestoreReport';
 import { UnsavedContext } from '../../app/unsaved';
-import { Disclosure } from '../../components/Disclosure';
 import { FormErrors } from '../../components/FormErrors';
 import { StatusRegion } from '../../components/StatusRegion';
 import { RestorePreviewDialog } from './RestorePreviewDialog';
@@ -42,14 +41,14 @@ export function BackupPanel({
     });
   }
   return (
-    <Disclosure title="النسخ الاحتياطي والاستعادة">
+    <section className="page-section" aria-labelledby="backup-heading">
+      <h2 id="backup-heading">النسخ الاحتياطي والاستعادة</h2>
       <p>
         احتفظ بنسخة محلية تشمل الإعدادات والبطاقات والصيغ والتقدم وسجلات المراجعة ونماذج التحسين.
         يُحفظ التصدير في التنزيلات، أو تختار مكانًا إذا تعذر الحفظ فيها.
       </p>
       {dirty && <p>احفظ التعديلات أو تجاهلها قبل التصدير أو الاستعادة.</p>}
       {!preview && <FormErrors error={error} />}
-      <StatusRegion message={message} />
       <div className="actions">
         <button
           disabled={busy || dirty}
@@ -67,7 +66,10 @@ export function BackupPanel({
           اختيار نسخة للاستعادة
         </button>
       </div>
-      {busy && !preview && <p role="status">جارٍ تنفيذ عملية النسخ الاحتياطي…</p>}
+      <StatusRegion
+        message={busy && !preview ? 'جارٍ تنفيذ عملية النسخ الاحتياطي…' : message}
+        feedback
+      />
       {exported && (
         <div className="result">
           <p dir="auto">{exported.path}</p>
@@ -104,6 +106,6 @@ export function BackupPanel({
           }
         />
       )}
-    </Disclosure>
+    </section>
   );
 }

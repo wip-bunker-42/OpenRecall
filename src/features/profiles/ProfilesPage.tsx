@@ -39,9 +39,9 @@ function ProfileRow({
             profile={profile}
             decks={decks}
             api={api}
-            onChanged={async () => {
+            onChanged={async (focusSummary) => {
               await onChanged();
-              summary.current?.focus();
+              if (focusSummary) summary.current?.focus();
             }}
           />
         )}

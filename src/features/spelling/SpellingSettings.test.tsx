@@ -44,16 +44,13 @@ it('guards generated words and supports source binding, rescan and explicit dele
   await screen.findByRole('heading', { level: 1, name: spellingDeck.name });
   expect(screen.queryByRole('button', { name: 'إنشاء بطاقة' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'استيراد بطاقات JSON' })).not.toBeInTheDocument();
-  expect(screen.queryByLabelText('المجموعة المصدر')).not.toBeInTheDocument();
-  await user.click(screen.getByText('مصدر كلمات الكتابة'));
   await user.selectOptions(await screen.findByLabelText('المجموعة المصدر'), source2.id);
   view.rerender(<DeckPage {...props} timezone="UTC" />);
   expect(screen.getByLabelText('المجموعة المصدر')).toHaveValue(source2.id);
   await user.click(screen.getByRole('button', { name: 'حفظ المصدر' }));
-  await screen.findByText(/أُضيفت ٣ كلمة/);
+  await screen.findByText(/حُفظ مصدر الكلمات\. أُضيفت ٣ كلمة/);
   await user.click(screen.getByRole('button', { name: 'فحص المصدر مجددًا' }));
   await screen.findByText(/أُضيفت ٠ كلمة/);
-  await user.click(screen.getByText('البطاقات', { exact: true }));
   await screen.findAllByText('English');
   expect(screen.queryByRole('button', { name: /تعديل البطاقة/ })).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'حذف البطاقة ١' }));
@@ -74,7 +71,6 @@ it('guards generated words and supports source binding, rescan and explicit dele
 });
 
 it('keeps last source context when its source has been deleted', async () => {
-  const user = userEvent.setup();
   const api = fixtureApi((r) =>
     r.kind === 'getDeck'
       ? { kind: r.kind, payload: spellingDeck }
@@ -85,7 +81,6 @@ it('keeps last source context when its source has been deleted', async () => {
   render(
     <DeckPage deckId={spellingDeck.id} api={api} native={nativeFixture} navigate={() => {}} />,
   );
-  await user.click(await screen.findByText('مصدر كلمات الكتابة'));
   expect(await screen.findByText(/حُذفت المجموعة المصدر/)).toHaveTextContent('طب');
   expect(screen.getByRole('button', { name: 'فحص المصدر مجددًا' })).toBeDisabled();
 });

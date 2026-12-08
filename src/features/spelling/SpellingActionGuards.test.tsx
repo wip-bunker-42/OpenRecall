@@ -37,11 +37,9 @@ function apiFor(
 }
 async function openSource(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('button', { name: 'فتح مجموعة التدرب على الكتابة' }));
-  await user.click(await screen.findByText('مصدر كلمات الكتابة'));
   return screen.findByLabelText('المجموعة المصدر');
 }
-async function openPolicy(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByText('الجدولة والتحسين'));
+function findPolicy() {
   return screen.findByRole('spinbutton', { name: 'أقل فاصل لهذه المجموعة (ثانية)' });
 }
 const exclusion = {
@@ -149,7 +147,6 @@ it('blocks word/config mutations for a source draft and blocks review during pen
   await waitFor(() => expect(button).toBeEnabled());
   await user.selectOptions(select, second.id);
   expect(button).toBeDisabled();
-  await user.click(screen.getByText('البطاقات', { exact: true }));
   expect(await screen.findByRole('button', { name: 'حذف البطاقة ١' })).toBeDisabled();
   await user.click(screen.getByRole('button', { name: 'تجاهل الاختيار وتحديث المصدر' }));
   await waitFor(() => expect(button).toBeEnabled());
@@ -181,7 +178,7 @@ it('protects an existing scheduling draft from source, rescan and reallow mutati
   await user.click(screen.getByText('الكلمات المستبعدة'));
   const allow = await screen.findByRole('button', { name: 'السماح بجمع english مجددًا' });
   await waitFor(() => expect(allow).toBeEnabled());
-  const policy = await openPolicy(user);
+  const policy = await findPolicy();
   await user.type(policy, '120');
   expect(policy).toHaveValue(120);
   expect(source).toBeDisabled();
@@ -241,7 +238,7 @@ it.each(['setSpellingSource', 'rescanSpellingSource', 'allowSpellingWord'] as co
       await waitFor(() => expect(allow).toBeEnabled());
       await user.click(allow);
     }
-    const policy = await openPolicy(user);
+    const policy = await findPolicy();
     expect(policy).toBeDisabled();
     await user.type(policy, '120');
     expect(policy).toHaveValue(null);

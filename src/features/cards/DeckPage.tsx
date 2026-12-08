@@ -36,13 +36,11 @@ export function DeckPage({
   const [importing, setImporting] = useState(false);
   const [deleting, setDeleting] = useState<CardDetail | null>(null);
   const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState(false);
   const [revision, setRevision] = useState(0);
   const [message, setMessage] = useState('');
+  const [editFeedback, setEditFeedback] = useState<{ cardId: string; saved: boolean } | null>(null);
   const [statisticsOpen, setStatisticsOpen] = useState(false);
-  const [schedulingOpen, setSchedulingOpen] = useState(false);
   const [policyDirty, setPolicyDirty] = useState(false);
-  const [sourceOpen, setSourceOpen] = useState(false);
   const [sourceBlocked, setSourceBlocked] = useState(false);
   const actionsBlocked = policyDirty || sourceBlocked;
   const mounted = useMountedView();
@@ -76,6 +74,7 @@ export function DeckPage({
     try {
       await api.call('deleteCard', { cardId: deleting.id, expectedRevision: deleting.revision });
       setDeleting(null);
+      if (editFeedback?.cardId === deleting.id) setEditFeedback(null);
       await refresh();
       setMessage('حُذفت البطاقة وسجل مراجعاتها.');
     } catch (e) {
@@ -112,7 +111,14 @@ export function DeckPage({
       </div>
       {deck.kind === 'standard' && (
         <div className="actions">
-          <button disabled={policyDirty} onClick={() => setEditor({ card: null })}>
+          <button
+            disabled={policyDirty}
+            onClick={() => {
+              setEditFeedback(null);
+              setMessage('');
+              setEditor({ card: null });
+            }}
+          >
             إنشاء بطاقة
           </button>
           <button disabled={policyDirty} onClick={() => setImporting(true)}>
@@ -120,7 +126,13 @@ export function DeckPage({
           </button>
         </div>
       )}
-      <StatusRegion message={message} />
+      <StatusRegion message={message} feedback />
+      <nav className="section-links" aria-label="أقسام المجموعة">
+        <a href="#deck-cards">البطاقات</a>
+        {deck.kind === 'spelling' && <a href="#deck-source">مصدر كلمات الكتابة</a>}
+        <a href="#deck-scheduling">الجدولة والتحسين</a>
+        <a href="#deck-statistics">إحصاءات المجموعة</a>
+      </nav>
       {policyDirty && (
         <p>
           احفظ تعديلات الجدولة والتحسين أو تجاهلها قبل تعديل البطاقات أو مصدر الكلمات أو بدء
@@ -145,56 +157,61 @@ export function DeckPage({
           تحديث المجموعة
         </button>
       )}
-      <details className="disclosure" onToggle={(e) => setOpen(e.currentTarget.open)}>
-        <summary>
-          <h2>البطاقات</h2>
-        </summary>
-        <div className="disclosure-body">
-          {open && (
-            <CardList
-              deckId={deckId}
-              api={api}
-              pageSize={pageSize}
-              onEdit={(card) => setEditor({ card })}
-              onDelete={setDeleting}
-              revision={revision}
-              timezone={timezone}
-              editingDisabled={actionsBlocked}
-              managed={deck.kind === 'spelling'}
-            />
-          )}
-        </div>
-      </details>
-      {deck.kind === 'spelling' && (
-        <details
-          className="disclosure"
-          onToggle={(e) => {
-            if (e.currentTarget.open) setSourceOpen(true);
+      <section className="page-section" aria-labelledby="deck-cards">
+        <h2 id="deck-cards" tabIndex={-1}>
+          البطاقات
+        </h2>
+        <CardList
+          deckId={deckId}
+          api={api}
+          pageSize={pageSize}
+          onEdit={(card) => {
+            setMessage('');
+            setEditFeedback({ cardId: card.id, saved: false });
+            setEditor({ card });
           }}
-        >
-          <summary>
-            <h2>مصدر كلمات الكتابة</h2>
-          </summary>
-          <div className="disclosure-body">
-            {sourceOpen && (
-              <SpellingSettings
-                api={api}
-                deck={deck}
-                onChanged={refresh}
-                onBlockedChange={setSourceBlocked}
-                disabled={policyDirty}
-              />
-            )}
-          </div>
-        </details>
+          onDelete={setDeleting}
+          revision={revision}
+          editFeedback={editFeedback}
+          timezone={timezone}
+          editingDisabled={actionsBlocked}
+          managed={deck.kind === 'spelling'}
+        />
+      </section>
+      {deck.kind === 'spelling' && (
+        <section className="page-section" aria-labelledby="deck-source">
+          <h2 id="deck-source" tabIndex={-1}>
+            مصدر كلمات الكتابة
+          </h2>
+          <SpellingSettings
+            api={api}
+            deck={deck}
+            onChanged={refresh}
+            onBlockedChange={setSourceBlocked}
+            disabled={policyDirty}
+          />
+        </section>
       )}
+      <section className="page-section" aria-labelledby="deck-scheduling">
+        <h2 id="deck-scheduling" tabIndex={-1}>
+          الجدولة والتحسين
+        </h2>
+        <SchedulingSettings
+          deck={deck}
+          api={api}
+          navigate={navigate}
+          onSaved={refresh}
+          onDirtyChange={setPolicyDirty}
+          disabled={sourceBlocked}
+        />
+      </section>
       <details
         className="disclosure"
         onToggle={(e) => {
           setStatisticsOpen(e.currentTarget.open);
         }}
       >
-        <summary>
+        <summary id="deck-statistics">
           <h2>إحصاءات المجموعة</h2>
         </summary>
         <div className="disclosure-body">
@@ -209,38 +226,19 @@ export function DeckPage({
           )}
         </div>
       </details>
-      <details
-        className="disclosure"
-        onToggle={(e) => {
-          if (e.currentTarget.open) setSchedulingOpen(true);
-        }}
-      >
-        <summary>
-          <h2>الجدولة والتحسين</h2>
-        </summary>
-        <div className="disclosure-body">
-          {schedulingOpen && (
-            <SchedulingSettings
-              key={deck.revision}
-              deck={deck}
-              api={api}
-              navigate={navigate}
-              onSaved={refresh}
-              onDirtyChange={setPolicyDirty}
-              disabled={sourceBlocked}
-            />
-          )}
-        </div>
-      </details>
       {editor && (
         <CardEditor
           card={editor.card}
           deckId={deckId}
           api={api}
-          onCancel={() => setEditor(null)}
-          onSaved={() => {
+          onCancel={() => {
             setEditor(null);
-            setMessage('حُفظت البطاقة.');
+            setEditFeedback(null);
+          }}
+          onSaved={(saved) => {
+            setEditor(null);
+            if (editor.card) setEditFeedback({ cardId: saved.id, saved: true });
+            else setMessage('حُفظت البطاقة.');
             void refresh().catch(setError);
           }}
         />

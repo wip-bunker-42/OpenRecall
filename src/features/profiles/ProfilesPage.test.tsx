@@ -104,10 +104,18 @@ it('keeps unsaved changes in another expanded profile after saving one profile',
   await user.click(two);
   await user.type(within(two.closest('details')!).getByLabelText('اسم نموذج التحسين'), ' تعديل');
   await user.type(within(one.closest('details')!).getByLabelText('اسم نموذج التحسين'), ' تعديل');
-  await user.click(
-    within(one.closest('details')!).getByRole('button', { name: 'حفظ اسم النموذج' }),
-  );
+  const savedName = within(one.closest('details')!).getByRole('button', {
+    name: 'حفظ اسم النموذج',
+  });
+  await user.click(savedName);
   await screen.findByText('اسم محفوظ');
+  const nameForm = within(
+    within(one.closest('details')!)
+      .getByRole('button', { name: 'حفظ اسم النموذج' })
+      .closest('form')!,
+  );
+  expect(nameForm.getByRole('status')).toHaveTextContent('حُفظ اسم النموذج.');
+  expect(savedName).toHaveFocus();
   await user.click(screen.getByRole('button', { name: 'المجموعات' }));
   expect(screen.getByRole('dialog', { name: 'تغييرات غير محفوظة' })).toBeVisible();
 });
@@ -161,6 +169,10 @@ it('validates every training value and explicitly saves disabled penalties for s
   expect(screen.getByRole('dialog')).toHaveTextContent('كل المجموعات المرتبطة');
   await user.click(
     within(screen.getByRole('dialog')).getByRole('button', { name: 'تأكيد حفظ إعدادات التدريب' }),
+  );
+  const save = screen.getByRole('button', { name: 'حفظ إعدادات التدريب' });
+  expect(within(save.closest('form')!).getByRole('status')).toHaveTextContent(
+    'حُفظت إعدادات التدريب.',
   );
   expect(calls).toContainEqual({
     kind: 'saveTrainingConfig',

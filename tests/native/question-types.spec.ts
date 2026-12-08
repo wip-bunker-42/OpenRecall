@@ -10,7 +10,6 @@ async function restore(path: string) {
   copyFileSync(path, resolve(root, 'restore.json'));
   await click('المجموعات');
   await click('الإعدادات');
-  await $('summary=النسخ الاحتياطي والاستعادة').click();
   await click('اختيار نسخة للاستعادة');
   await expect($('h2=معاينة الاستعادة')).toBeDisplayed();
   await $('dialog input[type="checkbox"]').click();
@@ -69,7 +68,6 @@ describe('native typed questions and durable feedback', () => {
       await heading('ملخص الجلسة');
       expect((await command('getCard', { cardId: view.payload.cardId })).reviewCount).toBe(1);
       await click('الإعدادات');
-      await $('summary=النسخ الاحتياطي والاستعادة').click();
       await click('تصدير جميع البيانات');
       await expect($('p=اكتمل تصدير النسخة الاحتياطية.')).toBeDisplayed();
       const path = await $('.result p[dir="auto"]').getText();

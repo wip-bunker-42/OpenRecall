@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Api } from '../../shared/api';
 import type { CardDetail } from '../../shared/generated/CardDetail';
 import type { Page } from '../../shared/generated/Page';
@@ -19,6 +19,7 @@ export function CardList({
   onEdit,
   onDelete,
   revision,
+  editFeedback,
   timezone = 'Africa/Cairo',
   editingDisabled = false,
   managed = false,
@@ -29,6 +30,7 @@ export function CardList({
   onEdit: (card: CardDetail) => void;
   onDelete: (card: CardDetail) => void;
   revision: number;
+  editFeedback: { cardId: string; saved: boolean } | null;
   timezone?: string;
   editingDisabled?: boolean;
   managed?: boolean;
@@ -40,6 +42,10 @@ export function CardList({
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const editTrigger = useRef<{ cardId: string; button: HTMLButtonElement } | null>(null);
+  const editMessage = editFeedback?.saved ? 'حُفظت البطاقة.' : '';
+  const editedCardListed = result?.items.some((card) => card.id === editFeedback?.cardId);
   useEffect(() => {
     let current = true;
     setBusy(true);
@@ -50,7 +56,17 @@ export function CardList({
         if (current) {
           if (r.items.length === 0 && page > 1) {
             setPage((p) => p - 1);
-          } else setResult(r);
+          } else {
+            const trigger = editTrigger.current;
+            if (
+              trigger &&
+              trigger.button === document.activeElement &&
+              !r.items.some((card) => card.id === trigger.cardId)
+            ) {
+              searchInput.current?.focus();
+            }
+            setResult(r);
+          }
         }
       })
       .catch((e) => {
@@ -77,6 +93,7 @@ export function CardList({
         <label>
           البحث في البطاقات
           <input
+            ref={searchInput}
             type="search"
             value={input}
             onChange={(e) => setInput(e.target.value)}
@@ -85,7 +102,7 @@ export function CardList({
         </label>
         <button type="submit">بحث</button>
       </form>
-      <FormErrors error={error} />
+      <FormErrors error={error} focus={false} />
       {error && <button onClick={() => setReload((n) => n + 1)}>تحديث البطاقات</button>}
       <StatusRegion
         message={
@@ -96,6 +113,7 @@ export function CardList({
               : ''
         }
       />
+      <StatusRegion message={editedCardListed ? '' : editMessage} feedback />
       <div aria-busy={busy}>
         {result?.items.length === 0 ? (
           <p>لا توجد بطاقات مطابقة. أضف بطاقة أو عدّل البحث.</p>
@@ -153,9 +171,14 @@ export function CardList({
                   <div className="actions">
                     {!managed && (
                       <button
-                        disabled={busy || editingDisabled}
+                        disabled={editingDisabled}
+                        aria-disabled={busy || editingDisabled}
                         aria-label={`تعديل البطاقة ${ordinal}`}
-                        onClick={() => onEdit(card)}
+                        onClick={(event) => {
+                          if (busy || editingDisabled) return;
+                          editTrigger.current = { cardId: card.id, button: event.currentTarget };
+                          onEdit(card);
+                        }}
                       >
                         تعديل
                       </button>
@@ -168,6 +191,9 @@ export function CardList({
                     >
                       حذف
                     </button>
+                    {editFeedback?.cardId === card.id && (
+                      <StatusRegion message={editMessage} feedback />
+                    )}
                   </div>
                 </li>
               );

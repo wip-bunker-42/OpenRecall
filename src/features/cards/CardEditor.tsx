@@ -4,6 +4,7 @@ import type { CardDetail } from '../../shared/generated/CardDetail';
 import type { FormDraft } from '../../shared/generated/FormDraft';
 import { Dialog } from '../../components/Dialog';
 import { FormErrors } from '../../components/FormErrors';
+import { StatusRegion } from '../../components/StatusRegion';
 import { number } from '../../shared/format';
 import { useUnsaved } from '../../app/unsaved';
 import { ChoiceEditor, newChoice } from './ChoiceEditor';
@@ -112,6 +113,7 @@ export function CardEditor({
     setTypeChange(null);
   }
   async function save() {
+    if (busy) return;
     setAttempted(true);
     if (forms.some((f) => !f.front.trim() || (f.questionType === 'recall' && !f.back.trim()))) {
       setError({ code: 'requiredCardFields' });
@@ -283,9 +285,10 @@ export function CardEditor({
             إضافة صيغة بديلة
           </button>
           <div className="actions">
-            <button className="primary" disabled={busy} type="submit">
+            <button className="primary" aria-disabled={busy} type="submit">
               حفظ البطاقة
             </button>
+            <StatusRegion message={busy ? 'جارٍ حفظ البطاقة…' : ''} feedback />
             <button type="button" disabled={busy} onClick={cancel}>
               إلغاء
             </button>

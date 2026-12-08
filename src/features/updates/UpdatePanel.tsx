@@ -63,13 +63,13 @@ export function UpdatePanel({ native }: { native: NativeApi }) {
   };
   const problem = error ?? (status?.errorCode ? { code: status.errorCode } : null);
   return (
-    <Disclosure title="تحديث التطبيق">
+    <section className="page-section" aria-labelledby="updates-heading">
+      <h2 id="updates-heading">تحديث التطبيق</h2>
       <p>
         تعمل المذاكرة دون إنترنت. يتصل هذا القسم بـ GitHub عند طلب التحقق أو التنزيل فقط. احفظ
         تعديلاتك وأنهِ الجلسات والتدريب قبل تثبيت التحديث.
       </p>
       {!confirm && <FormErrors error={problem} />}
-      <StatusRegion message={messages[status?.phase ?? ''] ?? ''} />
       {status && (
         <p>
           الإصدار الحالي: <bdi>{status.currentVersion}</bdi>
@@ -82,9 +82,11 @@ export function UpdatePanel({ native }: { native: NativeApi }) {
         </p>
       )}
       {status?.notes && (
-        <div className="prose" dir="auto">
-          {status.notes}
-        </div>
+        <Disclosure title="ملاحظات الإصدار" level={3}>
+          <div className="prose" dir="auto">
+            {status.notes}
+          </div>
+        </Disclosure>
       )}
       {status?.phase === 'downloading' && (
         <div
@@ -119,6 +121,7 @@ export function UpdatePanel({ native }: { native: NativeApi }) {
           </button>
         )}
       </div>
+      <StatusRegion message={messages[status?.phase ?? ''] ?? ''} feedback />
       {dirty && <p>احفظ التعديلات أو تجاهلها أولًا قبل التثبيت.</p>}
       {confirm && (
         <Dialog
@@ -142,6 +145,6 @@ export function UpdatePanel({ native }: { native: NativeApi }) {
           {busy && <p role="status">جارٍ التحقق من حفظ البيانات وتثبيت التحديث…</p>}
         </Dialog>
       )}
-    </Disclosure>
+    </section>
   );
 }

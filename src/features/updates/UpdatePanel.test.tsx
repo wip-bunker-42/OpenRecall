@@ -27,10 +27,8 @@ it('keeps a newer progress event when the initial local status response arrives 
         }),
     ),
   };
-  const user = userEvent.setup();
   render(<UpdatePanel native={native} />);
   await waitFor(() => expect(native.getUpdateStatus).toHaveBeenCalled());
-  await user.click(screen.getByText('تحديث التطبيق'));
   await act(async () => {
     listener({ ...available, phase: 'ready' });
     finish({ ...available, phase: 'downloading' });
@@ -52,13 +50,15 @@ it('does not check at startup; offline failure permits retry and never installs 
   const user = userEvent.setup();
   render(<UpdatePanel native={native} />);
   expect(native.checkForUpdate).not.toHaveBeenCalled();
-  await user.click(screen.getByText('تحديث التطبيق'));
   expect(native.checkForUpdate).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'التحقق من وجود تحديث' }));
   await screen.findByText(/تعذر التحقق من التحديثات/);
   expect(native.installUpdate).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'التحقق من وجود تحديث' }));
-  await screen.findByText('تحسين المراجعة');
+  const notes = await screen.findByText('تحسين المراجعة');
+  expect(notes.closest('details')).not.toHaveAttribute('open');
+  await user.click(screen.getByText('ملاحظات الإصدار'));
+  expect(notes.closest('details')).toHaveAttribute('open');
   await user.click(screen.getByRole('button', { name: 'تنزيل التحديث' }));
   await screen.findByRole('button', { name: 'تثبيت التحديث وإعادة التشغيل' });
   expect(native.installUpdate).not.toHaveBeenCalled();
@@ -81,7 +81,6 @@ it('shows no-update status and explains native review guards without closing stu
   };
   const user = userEvent.setup();
   render(<UpdatePanel native={native} />);
-  await user.click(screen.getByText('تحديث التطبيق'));
   await user.click(screen.getByRole('button', { name: 'التحقق من وجود تحديث' }));
   await screen.findByText('أنت تستخدم أحدث إصدار متاح.');
   await user.click(screen.getByRole('button', { name: 'التحقق من وجود تحديث' }));

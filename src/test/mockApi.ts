@@ -47,6 +47,12 @@ export function fixtureApi(
     if (r.kind === 'getDefaultSettings')
       return { kind: r.kind, payload: bootstrapFixture.settings };
     if (r.kind === 'listDecks') return { kind: r.kind, payload: [deckFixture] };
+    if (r.kind === 'listProfiles') return { kind: r.kind, payload: [] };
+    if (r.kind === 'listCards')
+      return {
+        kind: r.kind,
+        payload: { items: [], total: 0, page: r.payload.page, pageSize: r.payload.pageSize },
+      };
     throw new Error(`Missing fixture ${r.kind}`);
   });
 }
