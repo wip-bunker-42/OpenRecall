@@ -39,7 +39,7 @@ export function inspectFsrsRelease(metadata, source, goldenResults) {
       'next_states_with_elapsed_days',
       'compute_parameters',
       'enable_short_term',
-      'schedule_penalties',
+      'enable_sched_penalties',
     ].every((api) => source.includes(api))
   )
     return result('missingFsrs7Api');

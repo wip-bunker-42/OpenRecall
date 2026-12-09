@@ -45,6 +45,7 @@ packages. MPL-2.0 crate archives are also included under `sources/`.
 - [cargo_metadata 0.19.2](https://crates.io/api/v1/crates/cargo_metadata/0.19.2/download) — MIT
 - [cfb 0.14.0](https://crates.io/api/v1/crates/cfb/0.14.0/download) — MIT
 - [cfg-if 1.0.5](https://crates.io/api/v1/crates/cfg-if/1.0.5/download) — MIT OR Apache-2.0
+- [chacha20 0.10.2](https://crates.io/api/v1/crates/chacha20/0.10.2/download) — MIT OR Apache-2.0
 - [chrono-tz 0.10.4](https://crates.io/api/v1/crates/chrono-tz/0.10.4/download) — MIT OR Apache-2.0
 - [chrono 0.4.45](https://crates.io/api/v1/crates/chrono/0.4.45/download) — MIT OR Apache-2.0
 - [clipboard-win 5.4.3](https://crates.io/api/v1/crates/clipboard-win/5.4.3/download) — BSL-1.0
@@ -118,7 +119,7 @@ packages. MPL-2.0 crate archives are also included under `sources/`.
 - [foreign-types-shared 0.3.1](https://crates.io/api/v1/crates/foreign-types-shared/0.3.1/download) — MIT OR Apache-2.0
 - [foreign-types 0.5.0](https://crates.io/api/v1/crates/foreign-types/0.5.0/download) — MIT OR Apache-2.0
 - [form_urlencoded 1.2.2](https://crates.io/api/v1/crates/form_urlencoded/1.2.2/download) — MIT OR Apache-2.0
-- [fsrs 6.6.2](https://github.com/open-spaced-repetition/fsrs-rs/tree/0fd59949e9168af7194418c2dba99836b5548e87) — BSD-3-Clause
+- [fsrs 7.0.0](https://crates.io/api/v1/crates/fsrs/7.0.0/download) — BSD-3-Clause
 - [futures-channel 0.3.34](https://crates.io/api/v1/crates/futures-channel/0.3.34/download) — MIT OR Apache-2.0
 - [futures-core 0.3.34](https://crates.io/api/v1/crates/futures-core/0.3.34/download) — MIT OR Apache-2.0
 - [futures-executor 0.3.34](https://crates.io/api/v1/crates/futures-executor/0.3.34/download) — MIT OR Apache-2.0
@@ -269,10 +270,12 @@ packages. MPL-2.0 crate archives are also included under `sources/`.
 - [quick-xml 0.41.0](https://crates.io/api/v1/crates/quick-xml/0.41.0/download) — MIT
 - [quick-xml 0.42.0](https://crates.io/api/v1/crates/quick-xml/0.42.0/download) — MIT
 - [quote 1.0.47](https://crates.io/api/v1/crates/quote/1.0.47/download) — MIT OR Apache-2.0
+- [rand 0.10.4](https://crates.io/api/v1/crates/rand/0.10.4/download) — MIT OR Apache-2.0
 - [rand 0.9.5](https://crates.io/api/v1/crates/rand/0.9.5/download) — MIT OR Apache-2.0
 - [rand_chacha 0.9.0](https://crates.io/api/v1/crates/rand_chacha/0.9.0/download) — MIT OR Apache-2.0
+- [rand_core 0.10.1](https://crates.io/api/v1/crates/rand_core/0.10.1/download) — MIT OR Apache-2.0
 - [rand_core 0.9.5](https://crates.io/api/v1/crates/rand_core/0.9.5/download) — MIT OR Apache-2.0
-- [rand_distr 0.5.1](https://crates.io/api/v1/crates/rand_distr/0.5.1/download) — MIT OR Apache-2.0
+- [rand_distr 0.6.0](https://crates.io/api/v1/crates/rand_distr/0.6.0/download) — MIT OR Apache-2.0
 - [raw-window-handle 0.6.2](https://crates.io/api/v1/crates/raw-window-handle/0.6.2/download) — MIT OR Apache-2.0 OR Zlib
 - [rawpointer 0.2.1](https://crates.io/api/v1/crates/rawpointer/0.2.1/download) — MIT OR Apache-2.0
 - [rayon-core 1.13.0](https://crates.io/api/v1/crates/rayon-core/1.13.0/download) — MIT OR Apache-2.0
@@ -291,7 +294,7 @@ packages. MPL-2.0 crate archives are also included under `sources/`.
 - [rustls-platform-verifier 0.7.1](https://crates.io/api/v1/crates/rustls-platform-verifier/0.7.1/download) — MIT OR Apache-2.0
 - [rustls-webpki 0.103.16](https://crates.io/api/v1/crates/rustls-webpki/0.103.16/download) — ISC
 - [rustls 0.23.46](https://crates.io/api/v1/crates/rustls/0.23.46/download) — Apache-2.0 OR ISC OR MIT
-- [safe_arch 0.7.4](https://crates.io/api/v1/crates/safe_arch/0.7.4/download) — Zlib OR Apache-2.0 OR MIT
+- [safe_arch 1.2.0](https://crates.io/api/v1/crates/safe_arch/1.2.0/download) — Zlib OR Apache-2.0 OR MIT
 - [same-file 1.0.6](https://crates.io/api/v1/crates/same-file/1.0.6/download) — Unlicense OR MIT
 - [schannel 0.1.30](https://crates.io/api/v1/crates/schannel/0.1.30/download) — MIT
 - [schemars 0.8.22](https://crates.io/api/v1/crates/schemars/0.8.22/download) — MIT
@@ -417,7 +420,7 @@ packages. MPL-2.0 crate archives are also included under `sources/`.
 - [webview2-com-sys 0.39.1](https://crates.io/api/v1/crates/webview2-com-sys/0.39.1/download) — MIT
 - [webview2-com 0.39.1](https://crates.io/api/v1/crates/webview2-com/0.39.1/download) — MIT
 - [weezl 0.1.12](https://crates.io/api/v1/crates/weezl/0.1.12/download) — MIT OR Apache-2.0
-- [wide 0.7.33](https://crates.io/api/v1/crates/wide/0.7.33/download) — Zlib OR Apache-2.0 OR MIT
+- [wide 1.7.1](https://crates.io/api/v1/crates/wide/1.7.1/download) — Zlib OR Apache-2.0 OR MIT
 - [winapi-util 0.1.11](https://crates.io/api/v1/crates/winapi-util/0.1.11/download) — Unlicense OR MIT
 - [winapi 0.3.9](https://crates.io/api/v1/crates/winapi/0.3.9/download) — MIT OR Apache-2.0
 - [window-vibrancy 0.8.1](https://crates.io/api/v1/crates/window-vibrancy/0.8.1/download) — Apache-2.0 OR MIT

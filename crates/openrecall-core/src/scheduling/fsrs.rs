@@ -60,18 +60,17 @@ pub struct FsrsScheduler {
 }
 impl FsrsScheduler {
     pub fn new(parameters: &[f32]) -> AppResult<Self> {
-        // The pinned upstream model explicitly maps 34 parameters (or defaults)
-        // to FSRS-7. Its version() accessor is intentionally crate-private.
         if (!parameters.is_empty() && parameters.len() != 34)
             || parameters.iter().any(|x| !x.is_finite())
-            || ::fsrs::DEFAULT_PARAMETERS.len() != 34
         {
             return Err(AppError::new("invalidParameters"));
         }
-        Ok(Self {
-            engine: ::fsrs::FSRS::new(parameters)
-                .map_err(|_| AppError::new("invalidParameters"))?,
-        })
+        let engine =
+            ::fsrs::FSRS::new(parameters).map_err(|_| AppError::new("invalidParameters"))?;
+        if engine.version() != ::fsrs::ModelVersion::Fsrs7 {
+            return Err(AppError::new("invalidParameters"));
+        }
+        Ok(Self { engine })
     }
     pub fn preview(
         &self,

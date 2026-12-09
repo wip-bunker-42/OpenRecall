@@ -70,7 +70,7 @@ pub struct ProfileDetail {
 pub struct ModelRevision {
     #[serde(default = "model_version")]
     pub model_version: String,
-    #[serde(default = "engine_revision")]
+    #[serde(default = "legacy_engine_revision")]
     pub engine_revision: String,
     pub id: String,
     pub parameters: Vec<f32>,
@@ -83,5 +83,9 @@ pub fn model_version() -> String {
     "FSRS-7".into()
 }
 pub fn engine_revision() -> String {
+    // Source revision recorded in the published fsrs 7.0.0 package.
+    "c114a02fcd3108024e62c2bf8529be4329d7cbb6".into()
+}
+fn legacy_engine_revision() -> String {
     "0fd59949e9168af7194418c2dba99836b5548e87".into()
 }

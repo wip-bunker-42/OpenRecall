@@ -5,6 +5,35 @@ use openrecall_core::{
     training::{dataset::*, eligibility::assess},
 };
 #[test]
+fn the_registry_engine_invalidates_training_revisions_from_the_git_engine() {
+    use sha2::{Digest, Sha256};
+
+    let context = context();
+    let mut revisions = context
+        .members
+        .iter()
+        .map(|member| (&member.deck_id, &member.data_revision))
+        .collect::<Vec<_>>();
+    revisions.sort();
+    // OpenRecall 0.3.1 and earlier hashed this context without the engine build.
+    let old_source = serde_json::to_vec(&serde_json::json!([
+        context.profile_id,
+        context.model_revision,
+        context.baseline_parameters,
+        context.config,
+        context.timezone,
+        context.day_start_minute,
+        revisions
+    ]))
+    .unwrap();
+    let old_token: String = Sha256::digest(old_source)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    let dataset = build_dataset(&observations(), context).unwrap();
+    assert_ne!(dataset.revision_token, old_token);
+}
+#[test]
 fn eligibility_enforces_every_exact_boundary() {
     let good = TrainingEligibility {
         eligible: false,
@@ -48,31 +77,62 @@ fn eligibility_enforces_every_exact_boundary() {
 }
 #[test]
 fn dataset_splits_in_time_without_target_or_profile_leakage() {
+    use chrono::{DateTime, Utc};
+    use std::collections::BTreeMap;
+
     let rows = observations();
     let data = build_dataset(&rows, context()).unwrap();
     assert_eq!(data.eligibility.usable_observations, 400);
     assert_eq!(data.eligibility.distinct_cards, 50);
-    assert_eq!(data.train_items.len(), 320);
-    assert_eq!(data.holdout_targets.len(), 80);
+    assert_eq!(data.train.prefixes.len(), 320);
+    assert_eq!(data.holdout.prefixes.len(), 80);
     assert!(data.eligibility.eligible);
-    let cutoff: chrono::DateTime<chrono::Utc> = data.cutoff_at.as_ref().unwrap().parse().unwrap();
-    assert!(
-        data.train_target_times
-            .iter()
-            .all(|t| t.parse::<chrono::DateTime<chrono::Utc>>().unwrap() < cutoff)
-    );
-    assert!(
-        data.holdout_targets
-            .iter()
-            .all(|t| t.history.len() + 1 >= 2 && t.history[0].elapsed_days == 0.0)
-    );
-    assert_eq!(data.train_card_ids.len(), data.train_items.len());
+    let cutoff: DateTime<Utc> = data.cutoff_at.as_ref().unwrap().parse().unwrap();
+    let mut by_card: BTreeMap<_, Vec<_>> = BTreeMap::new();
+    for row in &rows {
+        by_card
+            .entry((&row.deck_id, &row.card_id))
+            .or_default()
+            .push(row);
+    }
+    let sources: Vec<_> = by_card.into_values().collect();
+    for (partition, is_train) in [(&data.train, true), (&data.holdout, false)] {
+        for (index, card) in partition.cards.iter().enumerate() {
+            let longest = partition
+                .prefixes
+                .iter()
+                .filter(|prefix| prefix.card_index as usize == index)
+                .map(|prefix| prefix.len as usize)
+                .max()
+                .unwrap();
+            assert_eq!(card.reviews.len(), longest);
+            assert_eq!(card.reviews[0].delta_t, 0.0);
+        }
+        let mut dates = Vec::new();
+        for prefix in &partition.prefixes {
+            assert!(prefix.len >= 2);
+            let card = &partition.cards[prefix.card_index as usize];
+            let target_index = prefix.len as usize - 1;
+            let row = sources[card.card_id as usize][target_index];
+            let date: DateTime<Utc> = row.reviewed_at.parse().unwrap();
+            assert_eq!(date < cutoff, is_train);
+            assert_eq!(card.reviews[target_index].rating, row.rating.number());
+            if !is_train {
+                assert_eq!(
+                    data.holdout_deck_ids[prefix.card_index as usize],
+                    row.deck_id
+                );
+            }
+            dates.push(date);
+        }
+        assert!(dates.is_sorted());
+    }
     let mut one = context();
     one.members.retain(|m| m.deck_id == "A");
     let scoped = build_dataset(&rows, one).unwrap();
     assert_eq!(scoped.eligibility.usable_observations, 200);
     assert!(!scoped.eligibility.eligible);
-    assert!(scoped.holdout_targets.iter().all(|t| t.deck_id == "A"));
+    assert!(scoped.holdout_deck_ids.iter().all(|deck| deck == "A"));
     let mut filtered = rows.clone();
     filtered.last_mut().unwrap().undone = true;
     assert_eq!(
@@ -100,7 +160,10 @@ fn dataset_splits_in_time_without_target_or_profile_leakage() {
         .collect::<Vec<_>>();
     let fractional = build_dataset(&long_rows, shortened).unwrap();
     assert_eq!(fractional.eligibility.usable_observations, 31);
-    assert_eq!(fractional.train_items[0].reviews[1].delta_t, 0.5);
+    assert_eq!(fractional.train.cards.len(), 1);
+    assert_eq!(fractional.train.cards[0].reviews.len(), 25);
+    assert_eq!(fractional.train.cards[0].reviews[1].delta_t, 0.5);
+    assert_eq!(fractional.holdout.cards[0].reviews.len(), 32);
 }
 #[test]
 fn context_token_ignores_labels_but_tracks_membership_data_and_settings() {

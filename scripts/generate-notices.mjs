@@ -15,9 +15,7 @@ const crates = new Map(),
 let rust =
   'OpenRecall Rust third-party license texts\nGenerated with cargo-about 0.9.2 for the four production targets; development/build-only dependencies excluded.\n\n';
 function sourceUrl(crate) {
-  return crate.source?.startsWith('git+')
-    ? `https://github.com/open-spaced-repetition/fsrs-rs/tree/0fd59949e9168af7194418c2dba99836b5548e87`
-    : `https://crates.io/api/v1/crates/${encodeURIComponent(crate.name)}/${encodeURIComponent(crate.version)}/download`;
+  return `https://crates.io/api/v1/crates/${encodeURIComponent(crate.name)}/${encodeURIComponent(crate.version)}/download`;
 }
 for (const license of report.licenses) {
   const users = license.used_by

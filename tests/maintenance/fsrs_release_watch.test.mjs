@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { inspectFsrsRelease, parseEnginePin } from '../../scripts/check-fsrs-release.mjs';
 const source =
-  'pub stability_fast: f32; fn next_states_with_elapsed_days() {} fn compute_parameters() {} enable_short_term schedule_penalties';
+  'pub stability_fast: f32; fn next_states_with_elapsed_days() {} fn compute_parameters() {} enable_short_term enable_sched_penalties';
 const goldens = ['fsrs7State', 'intraday', 'optimizer'].map((name) => ({ name, passed: true }));
 const metadata = { version: '7.0.0', currentVersion: '6.6.2', yanked: false, seenVersions: [] };
 test('watch baseline follows Cargo.lock and becomes quiet after a registry migration', () => {

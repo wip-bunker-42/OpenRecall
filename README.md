@@ -55,21 +55,21 @@ configurable.
 
 ## Native scheduling and optimization
 
-The engine is pinned to upstream commit
-[`0fd59949e9168af7194418c2dba99836b5548e87`](https://github.com/open-spaced-repetition/fsrs-rs/tree/0fd59949e9168af7194418c2dba99836b5548e87).
-That revision contains the 34-parameter FSRS-7 model, including `stability_fast`,
-although its crate package version still says 6.6.2. The published registry crate
-is not substituted based on a version number alone. Numerical scheduling goldens,
-intraday memory and the real optimizer are tested in Rust.
+The native engine is pinned to the published [`fsrs` 7.0.0 crate](https://crates.io/crates/fsrs/7.0.0).
+It uses the 34-parameter FSRS-7 model and preserves long-term stability, fast stability,
+and difficulty. Rust tests verify numerical scheduling, intraday recall, and the optimizer on fixed histories.
 
 Named optimization profiles can serve one or several selected decks. Detaching a
 deck preserves its current model and creates independent future training. Training
-uses only the explicit membership of that profile. Schedule penalties default on.
+uses only the explicit membership of that profile. Training and held-out examples
+reference a shared review history per card within each partition. The storage
+required for those examples grows linearly with the number of reviews.
+Schedule penalties default on.
 Minimum data requirements include 400 usable nonfirst observations, 50 cards,
 seven study days, both recall outcomes, and a chronological held-out set of at
 least 80 observations from 10 cards. Candidates require improved held-out log loss
 with bounded RMSE regression and explicit application. Changed history, membership,
-configuration or baseline invalidates stale candidates.
+configuration, baseline, or engine revision invalidates stale candidates.
 
 Defaults: Cairo timezone, study day beginning at 01:00 local time, retention 90%,
 minimum interval 60 seconds and maximum interval 36,500 days. Advanced fields and

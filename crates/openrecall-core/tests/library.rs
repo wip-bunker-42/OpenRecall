@@ -2,6 +2,24 @@ mod common;
 use common::*;
 use serde_json::json;
 #[test]
+fn new_models_record_the_published_engine_and_legacy_models_keep_their_source() {
+    let mut f = Fixture::new();
+    let deck = f.call("createDeck", json!({"name":"الطب","profileId":null}));
+    let profile = f.call("getProfile", json!({"profileId":deck["profileId"]}));
+    let mut model = profile["modelRevision"].clone();
+    assert_eq!(
+        model["engineRevision"],
+        "c114a02fcd3108024e62c2bf8529be4329d7cbb6"
+    );
+    model.as_object_mut().unwrap().remove("engineRevision");
+    let legacy: openrecall_core::domain::profile::ModelRevision =
+        serde_json::from_value(model).unwrap();
+    assert_eq!(
+        legacy.engine_revision,
+        "0fd59949e9168af7194418c2dba99836b5548e87"
+    );
+}
+#[test]
 fn decks_start_independent_and_share_only_when_selected() {
     let mut f = Fixture::new();
     let first = f.call("createDeck", json!({"name":"الطب","profileId":null}));

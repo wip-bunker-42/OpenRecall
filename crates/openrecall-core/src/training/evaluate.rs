@@ -1,60 +1,88 @@
-use super::dataset::HeldOutTarget;
 use crate::{AppError, AppResult, contracts::training::EvaluationMetrics};
-pub fn score_targets(
-    parameters: &[f32],
-    targets: &[HeldOutTarget],
-) -> AppResult<EvaluationMetrics> {
-    score(parameters, targets, None)
+use fsrs::{CardPrefixes, CombinedProgressState};
+use std::sync::Mutex;
+
+pub fn score_targets(parameters: &[f32], targets: &CardPrefixes) -> AppResult<EvaluationMetrics> {
+    score_predictions(predict(parameters, targets, None)?.into_iter())
 }
-pub(crate) fn score(
+
+pub(crate) fn check_cancelled(progress: &Mutex<CombinedProgressState>) -> AppResult<()> {
+    if progress
+        .lock()
+        .map_err(|_| AppError::new("trainingFailed"))?
+        .want_abort
+    {
+        return Err(AppError::new("cancelled"));
+    }
+    Ok(())
+}
+
+pub(crate) fn predict(
     parameters: &[f32],
-    targets: &[HeldOutTarget],
-    abort: Option<&std::sync::Arc<std::sync::Mutex<fsrs::CombinedProgressState>>>,
-) -> AppResult<EvaluationMetrics> {
-    if targets.is_empty() {
+    targets: &CardPrefixes,
+    progress: Option<&Mutex<CombinedProgressState>>,
+) -> AppResult<Vec<(f32, bool)>> {
+    if targets.prefixes.is_empty() {
         return Err(AppError::new("insufficientData"));
     }
     let scheduler = crate::scheduling::fsrs::FsrsScheduler::new(parameters)?;
+    if targets.prefixes.iter().any(|prefix| prefix.len < 2)
+        || targets.cards.iter().any(|card| {
+            card.reviews
+                .first()
+                .is_some_and(|review| review.delta_t != 0.0)
+                || card.reviews.iter().any(|review| {
+                    !review.delta_t.is_finite()
+                        || review.delta_t < 0.0
+                        || !(1..=4).contains(&review.rating)
+                })
+        })
+    {
+        return Err(AppError::new("invalidHistory"));
+    }
+    let mut cancellation = Ok(());
+    let probabilities = scheduler.engine.predict_retrievability_from_card_prefixes(
+        &targets.cards,
+        &targets.prefixes,
+        |_| {
+            cancellation = progress.map_or(Ok(()), check_cancelled);
+            cancellation.is_ok()
+        },
+    );
+    cancellation?;
+    Ok(probabilities
+        .map_err(|_| AppError::new("invalidHistory"))?
+        .into_iter()
+        .zip(&targets.prefixes)
+        .map(|(probability, prefix)| {
+            let target = targets.cards[prefix.card_index as usize].reviews[prefix.len as usize - 1];
+            (probability, target.rating > 1)
+        })
+        .collect())
+}
+
+pub(crate) fn score_predictions(
+    predictions: impl ExactSizeIterator<Item = (f32, bool)>,
+) -> AppResult<EvaluationMetrics> {
+    let count = predictions.len();
+    if count == 0 {
+        return Err(AppError::new("insufficientData"));
+    }
     let mut log_loss = 0.0;
     let mut square_error = 0.0;
-    for target in targets {
-        if let Some(progress) = abort
-            && progress
-                .lock()
-                .map_err(|_| AppError::new("trainingFailed"))?
-                .want_abort
-        {
-            return Err(AppError::new("cancelled"));
-        }
-        if !target.elapsed_days.is_finite() || target.elapsed_days < 0.0 {
-            return Err(AppError::new("invalidHistory"));
-        }
-        let memory = scheduler
-            .replay(&target.history)?
-            .ok_or_else(|| AppError::new("invalidHistory"))?;
-        let raw = scheduler.engine.current_retrievability(
-            fsrs::MemoryState {
-                stability: memory.stability,
-                stability_fast: memory.stability_fast,
-                difficulty: memory.difficulty,
-            },
-            target.elapsed_days,
-        ) as f64;
+    for (probability, recalled) in predictions {
+        let raw = f64::from(probability);
         if !raw.is_finite() || !(0.0..=1.0).contains(&raw) {
             return Err(AppError::new("invalidPrediction"));
         }
-        let outcome = if target.rating == crate::scheduling::fsrs::Rating::Again {
-            0.0
-        } else {
-            1.0
-        };
+        let outcome = if recalled { 1.0 } else { 0.0 };
         let p = raw.clamp(1e-7, 1.0 - 1e-7);
         log_loss -= outcome * p.ln() + (1.0 - outcome) * (1.0 - p).ln();
         square_error += (outcome - raw).powi(2);
     }
     Ok(EvaluationMetrics {
-        log_loss: log_loss / targets.len() as f64,
-        rmse: (square_error / targets.len() as f64).sqrt(),
+        log_loss: log_loss / count as f64,
+        rmse: (square_error / count as f64).sqrt(),
     })
 }
 pub fn candidate_acceptable(baseline: EvaluationMetrics, candidate: EvaluationMetrics) -> bool {
