@@ -1,9 +1,8 @@
 use crate::{
-    AppError, AppResult,
-    contracts::training::TrainingEligibility,
-    domain::profile::TrainingConfig,
-    scheduling::fsrs::{Rating, ReviewObservation},
+    AppError, AppResult, contracts::training::TrainingEligibility, domain::profile::TrainingConfig,
+    scheduling::fsrs::Rating,
 };
+use fsrs::{CardPrefix, CardPrefixes, CardReviews, FSRSReview};
 use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -34,20 +33,11 @@ pub struct TrainingContext {
     pub model_revision: String,
 }
 #[derive(Clone, Debug)]
-pub struct HeldOutTarget {
-    pub card_id: String,
-    pub deck_id: String,
-    pub at: String,
-    pub history: Vec<ReviewObservation>,
-    pub rating: Rating,
-    pub elapsed_days: f32,
-}
-#[derive(Clone, Debug)]
 pub struct TrainingDataset {
-    pub train_items: Vec<fsrs::FSRSItem>,
-    pub train_card_ids: Vec<i64>,
-    pub train_target_times: Vec<String>,
-    pub holdout_targets: Vec<HeldOutTarget>,
+    pub train: CardPrefixes,
+    pub holdout: CardPrefixes,
+    /// Deck IDs in the same order as the card histories in `holdout`.
+    pub holdout_deck_ids: Vec<String>,
     pub cutoff_at: Option<String>,
     pub eligibility: TrainingEligibility,
     pub context: TrainingContext,
@@ -73,146 +63,120 @@ pub fn build_dataset(
     let members = context
         .members
         .iter()
-        .map(|m| m.deck_id.clone())
+        .map(|m| m.deck_id.as_str())
         .collect::<HashSet<_>>();
     if members.len() != context.members.len() {
         return Err(AppError::new("invalidMembership"));
     }
-    type CardKey = (String, String);
+    type CardKey<'a> = (&'a str, &'a str);
     type TimedRating = (DateTime<Utc>, Rating);
-    let mut groups: BTreeMap<CardKey, Vec<TimedRating>> = BTreeMap::new();
+    let mut groups: BTreeMap<CardKey<'_>, Vec<TimedRating>> = BTreeMap::new();
     for row in history
         .iter()
-        .filter(|r| !r.undone && !r.deleted && members.contains(&r.deck_id))
+        .filter(|r| !r.undone && !r.deleted && members.contains(r.deck_id.as_str()))
     {
         let at = row
             .reviewed_at
             .parse()
             .map_err(|_| AppError::new("invalidHistory"))?;
         groups
-            .entry((row.deck_id.clone(), row.card_id.clone()))
+            .entry((&row.deck_id, &row.card_id))
             .or_default()
             .push((at, row.rating));
     }
-    struct Point {
-        at: DateTime<Utc>,
-        target: HeldOutTarget,
-        prefix: Vec<fsrs::FSRSReview>,
-        numeric_id: i64,
-    }
+    let mut histories = Vec::with_capacity(groups.len());
+    let mut deck_ids = Vec::with_capacity(groups.len());
     let mut points = vec![];
-    for (numeric_id, ((deck, card), mut events)) in groups.into_iter().enumerate() {
+    let mut days = HashSet::new();
+    let mut again = 0;
+    let mut distinct_cards = 0;
+    let mut contributions: BTreeMap<&str, (u32, u32)> = BTreeMap::new();
+    for ((deck, _), mut events) in groups {
+        let card_index =
+            u32::try_from(histories.len()).map_err(|_| AppError::new("invalidHistory"))?;
         events.sort_by_key(|(at, _)| *at);
-        let mut sequence = vec![];
-        for (index, (at, rating)) in events.iter().enumerate() {
+        events.truncate(usize::from(context.config.max_seq_len));
+        let mut reviews = Vec::with_capacity(events.len());
+        if events.len() > 1 {
+            distinct_cards += 1;
+            let counts = contributions.entry(deck).or_default();
+            counts.0 += (events.len() - 1) as u32;
+            counts.1 += 1;
+        }
+        for (index, &(at, rating)) in events.iter().enumerate() {
             let delta = if index == 0 {
                 0.0
             } else {
-                crate::domain::time::elapsed_days(events[index - 1].0, *at)
+                crate::domain::time::elapsed_days(events[index - 1].0, at)
             };
-            if index > 0 && index < context.config.max_seq_len as usize {
-                let target = HeldOutTarget {
-                    card_id: card.clone(),
-                    deck_id: deck.clone(),
-                    at: at.to_rfc3339(),
-                    history: sequence.clone(),
-                    rating: *rating,
-                    elapsed_days: delta,
-                };
-                let mut prefix = sequence
-                    .iter()
-                    .map(|r: &ReviewObservation| fsrs::FSRSReview {
-                        rating: r.rating.number(),
-                        delta_t: r.elapsed_days,
-                    })
-                    .collect::<Vec<_>>();
-                prefix.push(fsrs::FSRSReview {
-                    rating: rating.number(),
-                    delta_t: delta,
-                });
-                points.push(Point {
-                    at: *at,
-                    target,
-                    prefix,
-                    numeric_id: numeric_id as i64,
-                });
+            reviews.push(FSRSReview {
+                rating: rating.number(),
+                delta_t: delta,
+            });
+            if index > 0 {
+                points.push((
+                    at,
+                    CardPrefix {
+                        card_index,
+                        len: (index + 1) as u32,
+                    },
+                ));
+                days.insert(crate::domain::time::study_date(
+                    at,
+                    timezone,
+                    context.day_start_minute,
+                ));
+                again += u32::from(rating == Rating::Again);
             }
-            sequence.push(ReviewObservation {
-                rating: *rating,
-                elapsed_days: delta,
-            });
         }
+        histories.push(reviews);
+        deck_ids.push(deck);
     }
-    points.sort_by(|a, b| {
-        (&a.at, &a.target.deck_id, &a.target.card_id).cmp(&(
-            &b.at,
-            &b.target.deck_id,
-            &b.target.card_id,
-        ))
-    });
-    let cutoff = points.get(points.len() * 4 / 5).map(|p| p.at);
-    let mut train_items = vec![];
-    let mut train_card_ids = vec![];
-    let mut train_target_times = vec![];
-    let mut holdout_targets = vec![];
-    let mut cards = HashSet::new();
-    let mut days = HashSet::new();
-    let mut again = 0;
-    let mut contributions: BTreeMap<String, (u32, HashSet<String>)> = BTreeMap::new();
-    let total = points.len() as u32;
-    for point in points {
-        cards.insert((point.target.deck_id.clone(), point.target.card_id.clone()));
-        days.insert(crate::domain::time::study_date(
-            point.at,
-            timezone,
-            context.day_start_minute,
-        ));
-        if point.target.rating == Rating::Again {
-            again += 1;
-        }
-        let entry = contributions
-            .entry(point.target.deck_id.clone())
-            .or_default();
-        entry.0 += 1;
-        entry.1.insert(point.target.card_id.clone());
-        if cutoff.is_some_and(|cut| point.at < cut) {
-            train_items.push(fsrs::FSRSItem {
-                reviews: point.prefix,
-            });
-            train_card_ids.push(point.numeric_id);
-            train_target_times.push(point.at.to_rfc3339());
-        } else {
-            holdout_targets.push(point.target);
-        }
-    }
-    let holdout_cards = holdout_targets
+    // Card indices follow deck/card order. Equal timestamps stay in the same partition.
+    points.sort_by_key(|(at, prefix)| (*at, prefix.card_index));
+    let cutoff = points.get(points.len() * 4 / 5).map(|(at, _)| *at);
+    let boundary = points.partition_point(|(at, _)| cutoff.is_some_and(|cut| *at < cut));
+    let (train_points, holdout_points) = points.split_at(boundary);
+    let train = compact_partition(
+        &histories,
+        train_points.iter().map(|&(_, prefix)| prefix).collect(),
+    );
+    let holdout = compact_partition(
+        &histories,
+        holdout_points.iter().map(|&(_, prefix)| prefix).collect(),
+    );
+    let holdout_deck_ids = holdout
+        .cards
         .iter()
-        .map(|t| (&t.deck_id, &t.card_id))
-        .collect::<HashSet<_>>()
-        .len() as u32;
+        .map(|card| deck_ids[card.card_id as usize].to_owned())
+        .collect();
+    let total = points.len() as u32;
     let contribution_rows = context
         .members
         .iter()
         .map(|m| {
-            let counts = contributions.get(&m.deck_id);
+            let (observations, cards) = contributions
+                .get(m.deck_id.as_str())
+                .copied()
+                .unwrap_or_default();
             DeckContribution {
                 deck_id: m.deck_id.clone(),
                 deck_name: m.deck_name.clone(),
-                observations: counts.map_or(0, |c| c.0),
-                cards: counts.map_or(0, |c| c.1.len() as u32),
+                observations,
+                cards,
             }
         })
         .collect();
     let eligibility = super::eligibility::assess(TrainingEligibility {
         eligible: false,
         usable_observations: total,
-        distinct_cards: cards.len() as u32,
+        distinct_cards,
         study_days: days.len() as u32,
         again_count: again,
         recalled_count: total - again,
-        train_count: train_items.len() as u32,
-        holdout_count: holdout_targets.len() as u32,
-        holdout_cards,
+        train_count: train.prefixes.len() as u32,
+        holdout_count: holdout.prefixes.len() as u32,
+        holdout_cards: holdout.cards.len() as u32,
         unmet_conditions: vec![],
         contributions: contribution_rows,
     });
@@ -223,6 +187,7 @@ pub fn build_dataset(
         .collect::<Vec<_>>();
     revisions.sort();
     let source = serde_json::to_vec(&serde_json::json!([
+        crate::domain::profile::engine_revision(),
         context.profile_id,
         context.model_revision,
         context.baseline_parameters,
@@ -236,13 +201,35 @@ pub fn build_dataset(
         .map(|b| format!("{b:02x}"))
         .collect();
     Ok(TrainingDataset {
-        train_items,
-        train_card_ids,
-        train_target_times,
-        holdout_targets,
+        train,
+        holdout,
+        holdout_deck_ids,
         cutoff_at: cutoff.map(|t| t.to_rfc3339()),
         eligibility,
         context,
         revision_token,
     })
+}
+
+fn compact_partition(histories: &[Vec<FSRSReview>], mut prefixes: Vec<CardPrefix>) -> CardPrefixes {
+    let mut longest = vec![0; histories.len()];
+    for prefix in &prefixes {
+        let len = &mut longest[prefix.card_index as usize];
+        *len = (*len).max(prefix.len as usize);
+    }
+    let mut indices = vec![0; histories.len()];
+    let mut cards = Vec::new();
+    for (index, (reviews, len)) in histories.iter().zip(longest).enumerate() {
+        if len > 0 {
+            indices[index] = cards.len() as u32;
+            cards.push(CardReviews {
+                card_id: index as i64,
+                reviews: reviews[..len].to_vec(),
+            });
+        }
+    }
+    for prefix in &mut prefixes {
+        prefix.card_index = indices[prefix.card_index as usize];
+    }
+    CardPrefixes { cards, prefixes }
 }

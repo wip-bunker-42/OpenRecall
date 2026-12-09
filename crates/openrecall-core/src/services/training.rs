@@ -200,9 +200,8 @@ impl App {
             .clone()
             .ok_or_else(|| AppError::new("trainingNotReady"))?;
         let baseline =
-            crate::training::evaluate::score_targets(&profile.parameters, &data.holdout_targets)?;
-        let candidate =
-            crate::training::evaluate::score_targets(&parameters, &data.holdout_targets)?;
+            crate::training::evaluate::score_targets(&profile.parameters, &data.holdout)?;
+        let candidate = crate::training::evaluate::score_targets(&parameters, &data.holdout)?;
         if parameters == profile.parameters
             || parameters == fsrs::DEFAULT_PARAMETERS
             || !crate::training::evaluate::candidate_acceptable(baseline, candidate)

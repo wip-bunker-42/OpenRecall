@@ -26,10 +26,17 @@ fn intraday_previews_match_pinned_upstream_golden_values() {
             "{name}: {} != {seconds}",
             outcome.interval_seconds
         );
-        assert!(
-            (outcome.memory.stability_fast as f64 - g["stabilityFast"].as_f64().unwrap()).abs()
-                < 0.00001
-        );
+        for (field, actual) in [
+            ("stability", outcome.memory.stability),
+            ("stabilityFast", outcome.memory.stability_fast),
+            ("difficulty", outcome.memory.difficulty),
+        ] {
+            let expected = g[field].as_f64().unwrap();
+            assert!(
+                (f64::from(actual) - expected).abs() < 0.00001,
+                "{name}.{field}: {actual} != {expected}"
+            );
+        }
     }
     let memory = previews.good.memory.clone();
     let fractional = scheduler

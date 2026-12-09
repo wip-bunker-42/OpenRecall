@@ -1,6 +1,6 @@
 {
   "generator": "cargo-about 0.9.2; pnpm licenses --prod",
-  "cargoLockSha256": "22132cefc5b7490aa4adaddc3b5209743b6ca610fdab923514991ac12eebc1fe",
+  "cargoLockSha256": "a1beac9da04dc63fefa2e83c0631e66576d97c09a792b59dd0c7931bc29edb88",
   "rustCrates": [
     {
       "name": "adler2",
@@ -253,6 +253,12 @@
       "version": "1.0.5",
       "license": "MIT OR Apache-2.0",
       "source": "https://crates.io/api/v1/crates/cfg-if/1.0.5/download"
+    },
+    {
+      "name": "chacha20",
+      "version": "0.10.2",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/api/v1/crates/chacha20/0.10.2/download"
     },
     {
       "name": "chrono-tz",
@@ -694,9 +700,9 @@
     },
     {
       "name": "fsrs",
-      "version": "6.6.2",
+      "version": "7.0.0",
       "license": "BSD-3-Clause",
-      "source": "https://github.com/open-spaced-repetition/fsrs-rs/tree/0fd59949e9168af7194418c2dba99836b5548e87"
+      "source": "https://crates.io/api/v1/crates/fsrs/7.0.0/download"
     },
     {
       "name": "futures-channel",
@@ -1600,6 +1606,12 @@
     },
     {
       "name": "rand",
+      "version": "0.10.4",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/api/v1/crates/rand/0.10.4/download"
+    },
+    {
+      "name": "rand",
       "version": "0.9.5",
       "license": "MIT OR Apache-2.0",
       "source": "https://crates.io/api/v1/crates/rand/0.9.5/download"
@@ -1612,15 +1624,21 @@
     },
     {
       "name": "rand_core",
+      "version": "0.10.1",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/api/v1/crates/rand_core/0.10.1/download"
+    },
+    {
+      "name": "rand_core",
       "version": "0.9.5",
       "license": "MIT OR Apache-2.0",
       "source": "https://crates.io/api/v1/crates/rand_core/0.9.5/download"
     },
     {
       "name": "rand_distr",
-      "version": "0.5.1",
+      "version": "0.6.0",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/api/v1/crates/rand_distr/0.5.1/download"
+      "source": "https://crates.io/api/v1/crates/rand_distr/0.6.0/download"
     },
     {
       "name": "raw-window-handle",
@@ -1732,9 +1750,9 @@
     },
     {
       "name": "safe_arch",
-      "version": "0.7.4",
+      "version": "1.2.0",
       "license": "Zlib OR Apache-2.0 OR MIT",
-      "source": "https://crates.io/api/v1/crates/safe_arch/0.7.4/download"
+      "source": "https://crates.io/api/v1/crates/safe_arch/1.2.0/download"
     },
     {
       "name": "same-file",
@@ -2488,9 +2506,9 @@
     },
     {
       "name": "wide",
-      "version": "0.7.33",
+      "version": "1.7.1",
       "license": "Zlib OR Apache-2.0 OR MIT",
-      "source": "https://crates.io/api/v1/crates/wide/0.7.33/download"
+      "source": "https://crates.io/api/v1/crates/wide/1.7.1/download"
     },
     {
       "name": "winapi-util",

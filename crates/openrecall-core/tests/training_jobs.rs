@@ -2,29 +2,83 @@ mod common;
 use common::training::*;
 use openrecall_core::{
     contracts::training::EvaluationMetrics,
-    scheduling::fsrs::{Rating, ReviewObservation},
+    scheduling::fsrs::Rating,
     training::{dataset::*, evaluate::*, runner::train_snapshot},
 };
 #[test]
 fn heldout_metrics_use_only_prior_history_and_recall_outcome() {
-    let targets = [Rating::Again, Rating::Good]
-        .into_iter()
-        .map(|rating| HeldOutTarget {
-            card_id: "card".into(),
-            deck_id: "A".into(),
-            at: "2026-01-10T00:00:00Z".into(),
-            history: vec![ReviewObservation {
-                rating: Rating::Good,
-                elapsed_days: 0.0,
-            }],
-            rating,
-            elapsed_days: 4.7777247,
-        })
-        .collect::<Vec<_>>();
+    let targets = fsrs::CardPrefixes {
+        cards: [Rating::Again, Rating::Good]
+            .into_iter()
+            .enumerate()
+            .map(|(card_id, rating)| fsrs::CardReviews {
+                card_id: card_id as i64,
+                reviews: vec![
+                    fsrs::FSRSReview {
+                        rating: Rating::Good.number(),
+                        delta_t: 0.0,
+                    },
+                    fsrs::FSRSReview {
+                        rating: rating.number(),
+                        delta_t: 4.7777247,
+                    },
+                ],
+            })
+            .collect(),
+        prefixes: vec![
+            fsrs::CardPrefix {
+                card_index: 0,
+                len: 2,
+            },
+            fsrs::CardPrefix {
+                card_index: 1,
+                len: 2,
+            },
+        ],
+    };
     let metrics = score_targets(&fsrs::DEFAULT_PARAMETERS, &targets).unwrap();
     assert!((metrics.log_loss - 1.2039728).abs() < 0.0001);
     assert!((metrics.rmse - 0.6403124).abs() < 0.0001);
-    assert!(score_targets(&fsrs::DEFAULT_PARAMETERS, &[]).is_err());
+    assert!(score_targets(&fsrs::DEFAULT_PARAMETERS, &fsrs::CardPrefixes::default()).is_err());
+}
+#[test]
+fn compact_optimizer_matches_expanded_review_histories() {
+    let data = build_dataset(&observations(), context()).unwrap();
+    let config = data.context.config.clone();
+    let (items, card_ids) = data
+        .train
+        .prefixes
+        .iter()
+        .map(|prefix| {
+            let card = &data.train.cards[prefix.card_index as usize];
+            (
+                fsrs::FSRSItem {
+                    reviews: card.reviews[..prefix.len as usize].to_vec(),
+                },
+                card.card_id,
+            )
+        })
+        .unzip();
+    let expanded = fsrs::compute_parameters(fsrs::ComputeParametersInput {
+        train_set: items,
+        card_ids: Some(card_ids),
+        progress: None,
+        enable_short_term: true,
+        enable_sched_penalties: config.schedule_penalties,
+        model_version: fsrs::ComputeParametersVersion::Fsrs7,
+        num_relearning_steps: None,
+        training_config: Some(fsrs::TrainingConfig {
+            num_epochs: config.num_epochs.unwrap_or(0) as usize,
+            batch_size: config.batch_size as usize,
+            seed: u64::from(config.seed),
+            learning_rate: config.learning_rate.unwrap_or(0.0),
+            max_seq_len: config.max_seq_len as usize,
+            gamma: config.gamma,
+        }),
+    })
+    .unwrap();
+    let compact = train_snapshot(data, config, fsrs::CombinedProgressState::new_shared()).unwrap();
+    assert_eq!(compact.parameters, expanded);
 }
 #[test]
 fn candidate_acceptance_obeys_both_metric_tolerances() {
@@ -63,14 +117,48 @@ fn candidate_acceptance_obeys_both_metric_tolerances() {
 }
 #[test]
 fn real_fsrs7_training_is_finite_repeatable_and_cancellable() {
-    let data = build_dataset(&observations(), context()).unwrap();
+    let mut training_context = context();
+    training_context.members.push(TrainingMember {
+        deck_id: "empty".into(),
+        deck_name: "Empty deck".into(),
+        data_revision: "empty-revision".into(),
+    });
+    let data = build_dataset(&observations(), training_context).unwrap();
     let config = data.context.config.clone();
     let progress = fsrs::CombinedProgressState::new_shared();
     let trained = train_snapshot(data.clone(), config.clone(), progress.clone()).unwrap();
     assert_eq!(trained.parameters.len(), 34);
     assert!(trained.parameters.iter().all(|p| p.is_finite()));
-    assert!(trained.baseline.log_loss.is_finite());
-    assert!(trained.candidate.log_loss.is_finite());
+    assert!((trained.baseline.log_loss - 0.721641).abs() < 0.00001);
+    assert!((trained.candidate.log_loss - 0.668082).abs() < 0.00001);
+    assert!((trained.candidate.rmse - 0.371822).abs() < 0.00001);
+    assert!(trained.acceptable);
+    for (deck, (id, count)) in trained
+        .per_deck
+        .iter()
+        .zip([("A", 30), ("B", 50), ("empty", 0)])
+    {
+        assert_eq!(deck.deck_id, id);
+        assert_eq!(deck.observations, count);
+        let mut targets = data.holdout.clone();
+        targets
+            .prefixes
+            .retain(|prefix| data.holdout_deck_ids[prefix.card_index as usize] == id);
+        if count == 0 {
+            assert!(deck.baseline.is_none());
+            assert!(deck.candidate.is_none());
+        } else {
+            assert_eq!(
+                deck.baseline,
+                Some(score_targets(&data.context.baseline_parameters, &targets).unwrap())
+            );
+            assert_eq!(
+                deck.candidate,
+                Some(score_targets(&trained.parameters, &targets).unwrap())
+            );
+        }
+    }
+    assert_eq!(trained.per_deck.len(), 3);
     assert!(!progress.lock().unwrap().splits.is_empty());
     println!(
         "real FSRS-7: baseline log loss {:.6}, candidate {:.6}, RMSE {:.6}, accepted {}",
