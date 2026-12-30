@@ -9,13 +9,14 @@ import type { Response } from '../../shared/generated/Response';
 import type { ReviewView } from '../../shared/generated/ReviewView';
 import { App } from '../../app/App';
 const marker = 'private-attempt-marker';
-it('starts with the target on the first line and focuses its first character without selecting it', async () => {
+it('selects only the word on focus without announcing instructions', async () => {
   render(<ReviewPage sessionId="session-1" api={reviewApi()} navigate={() => {}} />);
   const field = await screen.findByRole('textbox', { name: 'مساحة الكتابة' });
   expect(field).toHaveValue('English\n');
   expect(field).toHaveFocus();
   expect((field as HTMLTextAreaElement).selectionStart).toBe(0);
-  expect((field as HTMLTextAreaElement).selectionEnd).toBe(0);
+  expect((field as HTMLTextAreaElement).selectionEnd).toBe('English'.length);
+  expect(field).toHaveAccessibleDescription('');
 });
 function reviewApi(
   handler?: (r: Request) => Response | undefined | Promise<Response | undefined>,

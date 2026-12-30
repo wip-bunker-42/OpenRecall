@@ -13,6 +13,10 @@ describe('native restart and live review', () => {
     await heading('السؤال');
     await expect($('input[value="all"]')).toBeChecked();
     const first = await $('.question-text').getText();
+    await click('حذف البطاقة');
+    await expect($('.question-text')).not.toHaveText(first);
+    await click('التراجع عن آخر إجراء');
+    await expect($('.question-text')).toHaveText(first);
     await click('عرض الإجابة');
     await expect($('h2=الإجابة')).toBeFocused();
     await expect($('.rating-again')).not.toHaveAttribute('aria-describedby');

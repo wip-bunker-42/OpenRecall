@@ -4,6 +4,29 @@ import { ImportDialog } from './ImportDialog';
 import { fixtureApi, nativeFixture } from '../../test/mockApi';
 import { importFixture } from '../../test/cardFixtures';
 import { ImportPreview } from './ImportPreview';
+import { App } from '../../app/App';
+it('opens the picker from the library and imports a clean batch without prompts', async () => {
+  const user = userEvent.setup();
+  const pickImportFile = vi.fn().mockResolvedValue({name:'cards.json',text:'[{"front":"Q","back":"A"}]'});
+  const commits: unknown[] = [];
+  const api = fixtureApi((r) => {
+    if (r.kind === 'previewImport') {
+      expect(r.payload.deckId).toBe('deck-1');
+      return {kind:r.kind,payload:{...importFixture,cards:[{...importFixture.cards[0],variants:[]}],
+        counts:{...importFixture.counts,invalidCards:0,invalidForms:0,duplicateForms:0}}};
+    }
+    if (r.kind === 'commitImport') {
+      commits.push(r.payload);
+      return {kind:r.kind,payload:{insertedCards:1,insertedForms:1,excludedCards:0,excludedForms:0}};
+    }
+  });
+  render(<App api={api} native={{...nativeFixture,pickImportFile}}/>);
+  await user.click(await screen.findByRole('button',{name:'استيراد بطاقات إلى طب'}));
+  expect(await screen.findByText(/استُوردت ١ بطاقة/)).toBeVisible();
+  expect(pickImportFile).toHaveBeenCalledTimes(1);
+  expect(commits).toEqual([{previewId:'preview-1',libraryRevision:'library-revision',selectedCardKeys:['card-0'],excludedFormKeys:[]}]);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
 it('shows_resolved_titles_and_default_resets_as_plain_text', () => {
   const primary = { ...importFixture.cards[0].primary, questionTitle: 'ترجم' };
   const preview = {
