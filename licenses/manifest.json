@@ -1,6 +1,6 @@
 {
   "generator": "cargo-about 0.9.3; pnpm licenses --prod",
-  "cargoLockSha256": "9b9f29dc23acda2f7c216cbf2646a34dcfd96a584ad579b6c346499750a79c5c",
+  "cargoLockSha256": "e82df42aae2765ba723bfd9c5502eb1b00b71a014f101a5be144ce33cb7f8ee0",
   "rustCrates": [
     {
       "name": "adler2",
