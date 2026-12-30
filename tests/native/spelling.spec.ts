@@ -1,4 +1,15 @@
-import { $, browser, expect, click, heading, audit, root, containing, command } from './helpers';
+import {
+  $,
+  $$,
+  browser,
+  expect,
+  click,
+  heading,
+  audit,
+  root,
+  containing,
+  command,
+} from './helpers';
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { ExportReport } from '../../src/shared/generated/ExportReport';
@@ -189,7 +200,11 @@ describe('native spelling privacy, portability and process restart', () => {
       const freshSource = await command('getDeck', { deckId: source.id });
       await command('deleteDeck', { deckId: source.id, expectedRevision: freshSource.revision });
       await $('summary=عرض البطاقة الأصلية').click();
-      await expect($('p*=حُذفت البطاقة الأصلية')).toBeDisplayed();
+      // A word can occur in multiple variants of the deleted source.
+      await expect($$('.source-context')).toBeElementsArrayOfSize({ gte: 1 });
+      for (const context of await $$('.source-context')) {
+        await expect(context.$('p*=حُذفت البطاقة الأصلية')).toBeDisplayed();
+      }
       await expect($('textarea')).toHaveValue(marker);
       await audit('native-spelling-retained-deleted-source');
       await gradeEasy();
@@ -264,7 +279,9 @@ describe('native spelling privacy, portability and process restart', () => {
       const beforeDraft = await command('bootstrap', {});
       await selectSource(sourceSelector, second.id);
       await expect($('button=بدء المراجعة')).toBeDisabled();
-      await expect(policy).toBeDisabled();
+      // Discard remounts the policy fieldset. Check the live control, including
+      // the disabled state it inherits from the new fieldset.
+      await expect($('input[name="minIntervalSeconds"]:disabled')).toExist();
       await click('المجموعات');
       await expect($('h2=تغييرات غير محفوظة')).toBeDisplayed();
       await click('متابعة التعديل');
