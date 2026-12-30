@@ -15,6 +15,21 @@ import type { Response } from '../../shared/generated/Response';
 import { App } from '../../app/App';
 import { ReviewQuestion } from './ReviewQuestion';
 
+it('undoes a choice edit before any persisted action', async () => {
+  const user = userEvent.setup();
+  const api = fixtureApi((r) => {
+    if (r.kind === 'readSession') return { kind: r.kind, payload: choiceFixture };
+    if (r.kind === 'setSessionActivity')
+      return { kind: r.kind, payload: { activeMs: 0, questionMs: 0 } };
+  });
+  render(<ReviewPage sessionId="session-1" api={api} navigate={vi.fn()} />);
+  const rome = await screen.findByRole('radio', { name: 'Rome' });
+  await user.click(rome);
+  await user.click(screen.getByRole('button', { name: 'التراجع عن آخر إجراء' }));
+  expect(rome).not.toBeChecked();
+  expect(screen.getByRole('button', { name: 'تحقق من الإجابة' })).toBeDisabled();
+});
+
 it('copies an essay from the active display and offers direct ratings', async () => {
   const copyQuestion = vi.fn().mockResolvedValue(undefined);
   const api = fixtureApi((r) => {

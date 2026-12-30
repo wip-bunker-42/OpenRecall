@@ -9,9 +9,22 @@ fn collect_vocabulary_without_markup_handles_identifiers_or_path_fragments() {
     let source = f.deck("English");
     f.card(&source, r#"Hello <strong class="example">world</strong> &nbsp; @handle #hashtag C:\Users\Name\notes.txt /usr/local/bin `inline code` 0xDEADBEEF 550e8400-e29b-41d4-a716-446655440000"#,
         "I don't mind well-known B2B C++ café");
-    let result=create(&mut f,&source);
-    let deck=result["deck"]["id"].as_str().unwrap();
-    assert_eq!(keys(&f,deck),["b2b","c++","café","don't","hello","i","mind","well-known","world"]);
+    let result = create(&mut f, &source);
+    let deck = result["deck"]["id"].as_str().unwrap();
+    assert_eq!(
+        keys(&f, deck),
+        [
+            "b2b",
+            "c++",
+            "café",
+            "don't",
+            "hello",
+            "i",
+            "mind",
+            "well-known",
+            "world"
+        ]
+    );
 }
 
 #[test]

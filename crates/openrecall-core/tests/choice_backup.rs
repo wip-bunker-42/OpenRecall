@@ -15,6 +15,41 @@ fn rehash(raw: &mut Value) {
 }
 
 #[test]
+fn undoing_confirmation_reopens_choices_and_preserves_valid_backups() {
+    let mut f = Fixture::new();
+    let deck = f.deck("Undo confirmation");
+    f.call(
+        "createCard",
+        json!({"deckId":deck,"draft":{"forms":[{
+            "questionType":"multipleChoice","front":"Choose a color",
+            "multipleChoice":{"choices":[{"key":"a","text":"Red"},{"key":"b","text":"Book"}],
+              "correctChoiceKeys":["a"]}
+        }]}}),
+    );
+    let frame = f.call("startSession", json!({"deckId":deck}))["payload"].clone();
+    let session = json!({"sessionId":frame["sessionId"]});
+    let input = json!({"sessionId":frame["sessionId"],"presentationId":frame["presentationId"],
+        "expectedCardRevision":frame["cardRevision"],"actionId":uuid::Uuid::new_v4().to_string(),
+        "submission":{"kind":"selected","choiceIds":frame["form"]["multipleChoice"]["correctChoiceIds"]}
+    });
+    let confirmed = f.call("confirmChoices", input.clone());
+    assert_eq!(confirmed["payload"]["canUndo"], true);
+    let undo = f.call("undoReview", session);
+    assert_eq!(undo["payload"]["canRate"], false);
+    assert_eq!(undo["payload"]["choices"], frame["choices"]);
+    assert_eq!(
+        f.app
+            .execute_json(json!({"kind":"confirmChoices","payload":input}))
+            .unwrap_err()
+            .code,
+        "actionUndone"
+    );
+    let path = f.dir.path().join("undone.json");
+    f.app.export_snapshot(&path).unwrap();
+    f.app.preview_restore(&path).unwrap();
+}
+
+#[test]
 fn current_choice_reservation_and_correct_receipt_cannot_be_removed() {
     let mut f = Fixture::new();
     let deck = f.deck("Saved correct choice");

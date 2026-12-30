@@ -198,7 +198,7 @@ fn schema8_upgrade_preserves_existing_payloads() {
     assert_eq!(
         db.pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0))
             .unwrap(),
-        10
+        openrecall_core::SCHEMA_VERSION
     );
     for (table, payloads) in tables.iter().zip(before) {
         assert_eq!(rows(&db, table), payloads, "{table}");
@@ -243,7 +243,7 @@ fn sqlite_prevents_a_second_spelling_kind() {
     assert_eq!(
         db.pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0))
             .unwrap(),
-        10
+        openrecall_core::SCHEMA_VERSION
     );
     let first = mark_empty_deck_spelling(&db, &first);
     let mut other = first.clone();
@@ -286,7 +286,7 @@ fn format2_storage_round_trips_spelling_rows() {
     assert_eq!(
         db.pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0))
             .unwrap(),
-        10
+        openrecall_core::SCHEMA_VERSION
     );
     let deck = mark_empty_deck_spelling(&db, &deck);
     let mut word = original.clone();
@@ -396,7 +396,7 @@ fn schema9_upgrade_preserves_backup_payload_and_live_undo() {
     assert_eq!(
         db.pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0))
             .unwrap(),
-        10
+        openrecall_core::SCHEMA_VERSION
     );
     for (name, payloads) in tables.iter().zip(before) {
         assert_eq!(rows(&db, name), payloads, "{name}");

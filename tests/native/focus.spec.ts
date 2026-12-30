@@ -4,19 +4,29 @@ import { promisify } from 'node:util';
 import { resolve } from 'node:path';
 describe('Windows WebView2 keyboard and native focus lifecycle', () => {
   it('restores a minimized application when launched again', async () => {
+    await click('المجموعات');
+    await heading('مجموعاتي');
     const root = process.env.OPENRECALL_NATIVE_ROOT!;
     await browser.execute(async () => {
-      const {window:api} = (window as unknown as {__TAURI__: typeof import('@tauri-apps/api')}).__TAURI__;
+      const { window: api } = (window as unknown as { __TAURI__: typeof import('@tauri-apps/api') })
+        .__TAURI__;
       await api.getCurrentWindow().minimize();
     });
-    const minimized = () => browser.execute(async () => {
-      const {window:api} = (window as unknown as {__TAURI__: typeof import('@tauri-apps/api')}).__TAURI__;
-      return api.getCurrentWindow().isMinimized();
-    });
+    const minimized = () =>
+      browser.execute(async () => {
+        const { window: api } = (
+          window as unknown as { __TAURI__: typeof import('@tauri-apps/api') }
+        ).__TAURI__;
+        return api.getCurrentWindow().isMinimized();
+      });
     await browser.waitUntil(minimized);
     await promisify(execFile)(resolve('target/native-automation/OpenRecallAutomation.exe'), [], {
       timeout: 15000,
-      env: {...process.env, OPENRECALL_TEST_DATA: resolve(root,'data'), OPENRECALL_TEST_DOWNLOADS:resolve(root,'downloads')},
+      env: {
+        ...process.env,
+        OPENRECALL_TEST_DATA: resolve(root, 'data'),
+        OPENRECALL_TEST_DOWNLOADS: resolve(root, 'downloads'),
+      },
     });
     await browser.waitUntil(async () => !(await minimized()));
     await heading('مجموعاتي');

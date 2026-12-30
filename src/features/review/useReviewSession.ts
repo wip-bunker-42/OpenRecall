@@ -9,8 +9,9 @@ import type { ChoiceSubmission } from '../../shared/generated/ChoiceSubmission';
 import type { ConfirmChoicesInput } from '../../shared/generated/ConfirmChoicesInput';
 
 type ReviewAction =
-  | {kind:'deleteReviewCard';input:DeleteReviewCardInput}
-  | { kind: 'rateCard'; input: RateInput } | { kind: 'confirmChoices'; input: ConfirmChoicesInput };
+  | { kind: 'deleteReviewCard'; input: DeleteReviewCardInput }
+  | { kind: 'rateCard'; input: RateInput }
+  | { kind: 'confirmChoices'; input: ConfirmChoicesInput };
 
 export function useReviewSession(api: Api, sessionId: string) {
   const [view, setView] = useState<ReviewView | null>(null);
@@ -153,34 +154,51 @@ export function useReviewSession(api: Api, sessionId: string) {
       async () => {
         if (!pending.current) {
           const latest = current.current;
-          const displayId = action.kind === 'deleteReviewCard' ? action.input.displayId : action.input.presentationId;
-          if ((latest?.state !== 'question' && latest?.state !== 'choiceFeedback') ||
-            (latest.state === 'question' ? latest.payload.presentationId : latest.payload.feedbackId) !== displayId ||
-            latest.payload.cardRevision !== action.input.expectedCardRevision)
+          const displayId =
+            action.kind === 'deleteReviewCard'
+              ? action.input.displayId
+              : action.input.presentationId;
+          if (
+            (latest?.state !== 'question' && latest?.state !== 'choiceFeedback') ||
+            (latest.state === 'question'
+              ? latest.payload.presentationId
+              : latest.payload.feedbackId) !== displayId ||
+            latest.payload.cardRevision !== action.input.expectedCardRevision
+          )
             throw { code: 'conflict' };
           pending.current = action;
           setPendingAction(action.kind);
         }
         if (pending.current !== action) throw { code: 'conflict' };
         const response =
-          action.kind === 'deleteReviewCard' ? await api.call('deleteReviewCard',action.input) : action.kind === 'rateCard'
-            ? await api.call('rateCard', action.input)
-            : await api.call('confirmChoices', action.input);
+          action.kind === 'deleteReviewCard'
+            ? await api.call('deleteReviewCard', action.input)
+            : action.kind === 'rateCard'
+              ? await api.call('rateCard', action.input)
+              : await api.call('confirmChoices', action.input);
         pending.current = null;
         setPendingAction(null);
         return response;
       },
       true,
-      action.kind === 'deleteReviewCard' ? 'حُذفت البطاقة. يمكنك التراجع.' : action.kind === 'rateCard' ? 'حُفظ التقييم.' : '',
+      action.kind === 'deleteReviewCard'
+        ? 'حُذفت البطاقة. يمكنك التراجع.'
+        : action.kind === 'rateCard'
+          ? 'حُفظ التقييم.'
+          : '',
     );
   const deleteCard = () => {
     if ((view?.state === 'question' || view?.state === 'choiceFeedback') && !pending.current)
-      return sendAction({kind:'deleteReviewCard',input:{
-        sessionId,
-        displayId:view.state==='question'?view.payload.presentationId:view.payload.feedbackId,
-        expectedCardRevision:view.payload.cardRevision,
-        actionId:crypto.randomUUID()
-      }});
+      return sendAction({
+        kind: 'deleteReviewCard',
+        input: {
+          sessionId,
+          displayId:
+            view.state === 'question' ? view.payload.presentationId : view.payload.feedbackId,
+          expectedCardRevision: view.payload.cardRevision,
+          actionId: crypto.randomUUID(),
+        },
+      });
     return Promise.resolve();
   };
   const identity = (frame: Extract<ReviewView, { state: 'question' }>['payload']) => ({
@@ -228,11 +246,7 @@ export function useReviewSession(api: Api, sessionId: string) {
       'تم تحديث الجلسة.',
     );
   const undo = () =>
-    run(
-      () => api.call('undoReview', { sessionId }),
-      true,
-      'تم التراجع عن آخر إجراء.',
-    );
+    run(() => api.call('undoReview', { sessionId }), true, 'تم التراجع عن آخر إجراء.');
   const setFilter = (filter: ReviewFilter) =>
     run(() => api.call('setReviewFilter', { sessionId, filter }));
   const end = () => run(() => api.call('endSession', { sessionId }), true, 'انتهت الجلسة.');

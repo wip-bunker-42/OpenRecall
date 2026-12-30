@@ -20,7 +20,7 @@ export function SpellingQuestion({
   useLayoutEffect(() => {
     input.current?.setSelectionRange(0, frame.form.front.length);
     input.current?.focus();
-  }, [frame.presentationId,frame.form.front]);
+  }, [frame.presentationId, frame.form.front]);
   return (
     <div className="study-column">
       <section aria-labelledby={`${id}-word`}>
@@ -46,7 +46,10 @@ export function SpellingQuestion({
       <RatingButtons frame={frame} onRate={onRate} disabled={disabled || !frame.canRate} />
       <details className="field-help">
         <summary>طريقة التدريب</summary>
-        <p>الكلمة محددة في السطر الأول. اكتب بدلًا منها أو انتقل للسطر التالي. تختفي الكتابة بمجرد مغادرة البطاقة وتعود الكلمة الأصلية عند الرجوع.</p>
+        <p>
+          الكلمة محددة في السطر الأول. اكتب بدلًا منها أو انتقل للسطر التالي. تختفي الكتابة بمجرد
+          مغادرة البطاقة وتعود الكلمة الأصلية عند الرجوع.
+        </p>
       </details>
       <SourceContexts api={api} cardId={frame.card.id} />
     </div>

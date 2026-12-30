@@ -124,8 +124,14 @@ export function ReviewPage({
         >
           التراجع عن آخر إجراء
         </button>
-        {(view?.state==='question'||view?.state==='choiceFeedback') && (
-          <button className="danger" disabled={busy||pendingRating} onClick={() => void session.deleteCard()}>
+        {(view?.state === 'question' || view?.state === 'choiceFeedback') && (
+          <button
+            className="danger"
+            disabled={busy || pendingRating}
+            onClick={(event) => {
+              if (event.detail <= 1) void session.deleteCard();
+            }}
+          >
             حذف البطاقة
           </button>
         )}
@@ -145,9 +151,11 @@ export function ReviewPage({
                 if (await session.retryRating()) clearConfirmedDraft();
               }}
             >
-              {session.pendingAction === 'deleteReviewCard' ? 'إعادة محاولة الحذف' : session.pendingAction === 'confirmChoices'
-                ? 'إعادة محاولة تأكيد الإجابة'
-                : 'إعادة محاولة التقييم'}
+              {session.pendingAction === 'deleteReviewCard'
+                ? 'إعادة محاولة الحذف'
+                : session.pendingAction === 'confirmChoices'
+                  ? 'إعادة محاولة تأكيد الإجابة'
+                  : 'إعادة محاولة التقييم'}
             </button>
           )}
           <button

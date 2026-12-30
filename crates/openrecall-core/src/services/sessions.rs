@@ -196,7 +196,7 @@ impl App {
         }
         self.checkpoint(&mut s);
         if s.current.as_ref().is_some_and(|p| !p.answer_revealed) {
-            self.remember_step(&s,None)?;
+            self.remember_step(&s, None)?;
         }
         s.current
             .as_mut()
@@ -210,7 +210,7 @@ impl App {
             return Ok(ReviewView::Summary(self.session_summary(&s)?));
         }
         self.checkpoint(&mut s);
-        self.remember_step(&s,None)?;
+        self.remember_step(&s, None)?;
         s.choice_feedback = None;
         s.status = "ended".into();
         s.ended_at = Some(self.clock.now().to_rfc3339());
@@ -332,7 +332,7 @@ impl App {
             let ids = card.forms.iter().map(|f| f.id.clone()).collect::<Vec<_>>();
             let selected = reserve_form(&mut card.bag, &ids, self.random.as_mut())?;
             if card.bag != old_bag {
-                self.remember_reservation(&s.id,&card.id,&old_bag)?;
+                self.remember_reservation(&s.id, &card.id, &old_bag)?;
                 if let Some(undo_id) = &s.undo_id {
                     use crate::domain::review::{ActionRecord, UndoRecord};
                     let mut undo: UndoRecord = self.store.get("undo_records", undo_id)?;

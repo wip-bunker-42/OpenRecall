@@ -83,7 +83,11 @@ describe('native spelling privacy, portability and process restart', () => {
       expect(
         await browser.execute(() => {
           const t = document.querySelector('textarea')!;
-          return [t.selectionStart, t.selectionEnd - t.value.trimEnd().length, t.getAttribute('aria-describedby')];
+          return [
+            t.selectionStart,
+            t.selectionEnd - t.value.trimEnd().length,
+            t.getAttribute('aria-describedby'),
+          ];
         }),
       ).toEqual([0, 0, null]);
       const frame = await command('readSession', { sessionId: saved.sessionId });
@@ -155,7 +159,11 @@ describe('native spelling privacy, portability and process restart', () => {
       expect(
         await browser.execute(() => {
           const t = document.querySelector('textarea')!;
-          return [t.selectionStart, t.selectionEnd - t.value.trimEnd().length, t.getAttribute('aria-describedby')];
+          return [
+            t.selectionStart,
+            t.selectionEnd - t.value.trimEnd().length,
+            t.getAttribute('aria-describedby'),
+          ];
         }),
       ).toEqual([0, 0, null]);
       await expect($('.rating-easy')).not.toHaveAttribute('aria-describedby');

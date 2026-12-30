@@ -111,7 +111,7 @@ fn wrong_and_unknown_grade_once_keep_feedback_and_restore_selection_on_undo() {
         assert_eq!(continued["payload"]["card"]["id"], arriving);
         let back = f.call("undoReview", json!({"sessionId":frame["sessionId"]}));
         assert_eq!(back["state"], "choiceFeedback");
-        assert_eq!(back["payload"]["feedbackId"],feedback["feedbackId"]);
+        assert_eq!(back["payload"]["feedbackId"], feedback["feedbackId"]);
         let undone = f.call("undoReview", json!({"sessionId":frame["sessionId"]}));
         assert_eq!(undone["payload"]["choices"]["order"], *order);
         let as_set = |value: &Value| {
@@ -161,7 +161,10 @@ fn last_incorrect_question_stays_until_continue_and_continue_is_idempotent() {
     assert_eq!(summary["state"], "summary");
     assert_eq!(summary["payload"]["attempts"], 1);
     assert_eq!(f.call("continueChoiceFeedback", acknowledgement), summary);
-    assert_eq!(f.call("undoReview", session.clone())["state"], "choiceFeedback");
+    assert_eq!(
+        f.call("undoReview", session.clone())["state"],
+        "choiceFeedback"
+    );
     assert_eq!(f.call("undoReview", session)["state"], "question");
 }
 

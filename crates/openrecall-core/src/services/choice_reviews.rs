@@ -95,7 +95,7 @@ impl App {
         };
         if outcome == ChoiceOutcome::Correct {
             choices.confirmed_correct = true;
-            self.remember_step(&before,Some(&action.id))?;
+            self.remember_step(&before, Some(&action.id))?;
             self.save_action(&action)?;
             self.session_view(&mut session)
         } else {
@@ -121,7 +121,7 @@ impl App {
             if feedback.id != feedback_id {
                 return Err(AppError::new("invalidFeedback"));
             }
-            self.remember_step(&session,None)?;
+            self.remember_step(&session, None)?;
             session.choice_feedback = None;
         }
         self.checkpoint(&mut session);

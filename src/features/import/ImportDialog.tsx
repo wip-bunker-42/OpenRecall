@@ -60,18 +60,35 @@ export function ImportDialog({
     try {
       const batch = await api.call('previewImport', { deckId, text: source });
       const counts = batch.counts;
-      if (allowAutomatic && batch.cards.length > 0 &&
-          counts.validCards === batch.cards.length &&
-          !counts.invalidCards && !counts.duplicateCards &&
-          !counts.invalidForms && !counts.duplicateForms && !counts.warnings &&
-          !batch.warnings.length && batch.cards.every(card => card.valid && !card.issues.length &&
-            [card.primary,...card.variants].every(form => form.valid && !form.duplicate && !form.issues.length && !form.warnings.length))) {
-        await commit({
-          previewId: batch.previewId,
-          libraryRevision: batch.libraryRevision,
-          selectedCardKeys: batch.cards.map(card => card.key),
-          excludedFormKeys: [],
-        },batch);
+      if (
+        allowAutomatic &&
+        batch.cards.length > 0 &&
+        counts.validCards === batch.cards.length &&
+        !counts.invalidCards &&
+        !counts.duplicateCards &&
+        !counts.invalidForms &&
+        !counts.duplicateForms &&
+        !counts.warnings &&
+        !batch.warnings.length &&
+        batch.cards.every(
+          (card) =>
+            card.valid &&
+            !card.issues.length &&
+            [card.primary, ...card.variants].every(
+              (form) =>
+                form.valid && !form.duplicate && !form.issues.length && !form.warnings.length,
+            ),
+        )
+      ) {
+        await commit(
+          {
+            previewId: batch.previewId,
+            libraryRevision: batch.libraryRevision,
+            selectedCardKeys: batch.cards.map((card) => card.key),
+            excludedFormKeys: [],
+          },
+          batch,
+        );
       } else setPreview(batch);
     } catch (e) {
       setError(e);
@@ -116,7 +133,7 @@ export function ImportDialog({
             onCancel={onCancel}
           />
           {error && (
-            <button disabled={busy} onClick={() => void inspect(text,false)}>
+            <button disabled={busy} onClick={() => void inspect(text, false)}>
               تحديث المعاينة وإعادة تحديد البطاقات
             </button>
           )}
@@ -128,7 +145,10 @@ export function ImportDialog({
             void inspect();
           }}
         >
-          <p>اختر ملفًا أو الصق مصفوفة JSON بحد أقصى ٥٠ ميبيبايت. تُستورد البطاقات مباشرة إذا لم توجد مشكلات.</p>
+          <p>
+            اختر ملفًا أو الصق مصفوفة JSON بحد أقصى ٥٠ ميبيبايت. تُستورد البطاقات مباشرة إذا لم توجد
+            مشكلات.
+          </p>
           <button type="button" disabled={busy} onClick={() => void pick()}>
             اختيار ملف JSON
           </button>

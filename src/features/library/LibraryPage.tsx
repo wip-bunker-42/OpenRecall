@@ -26,7 +26,7 @@ export function LibraryPage({
   refresh: () => Promise<void>;
 }) {
   const [editing, setEditing] = useState<Editing | null>(null);
-  const [importing, setImporting] = useState<DeckDetail|null>(null);
+  const [importing, setImporting] = useState<DeckDetail | null>(null);
   const [name, setName] = useState('');
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -172,8 +172,15 @@ export function LibraryPage({
                   بدء المراجعة
                 </button>
                 {d.kind === 'standard' && (
-                  <button disabled={busy} aria-label={`استيراد بطاقات إلى ${d.name}`}
-                    onClick={() => {setMessage('');setError(null);setImporting(d);}}>
+                  <button
+                    disabled={busy}
+                    aria-label={`استيراد بطاقات إلى ${d.name}`}
+                    onClick={() => {
+                      setMessage('');
+                      setError(null);
+                      setImporting(d);
+                    }}
+                  >
                     استيراد بطاقات
                   </button>
                 )}
@@ -195,18 +202,20 @@ export function LibraryPage({
           ))}
         </ul>
       )}
-      {importing && <ImportDialog
-        pickOnOpen
-        deckId={importing.id}
-        api={api}
-        native={native}
-        onCancel={() => setImporting(null)}
-        onComplete={report => {
-          setImporting(null);
-          setMessage(`استُوردت ${number(report.insertedCards)} بطاقة إلى ${importing.name}.`);
-          void refresh().catch(setError);
-        }}
-      />}
+      {importing && (
+        <ImportDialog
+          pickOnOpen
+          deckId={importing.id}
+          api={api}
+          native={native}
+          onCancel={() => setImporting(null)}
+          onComplete={(report) => {
+            setImporting(null);
+            setMessage(`استُوردت ${number(report.insertedCards)} بطاقة إلى ${importing.name}.`);
+            void refresh().catch(setError);
+          }}
+        />
+      )}
       {editing && (
         <Dialog
           title={
