@@ -27,7 +27,9 @@ it('copies an essay from the active display and offers direct ratings', async ()
   render(<App api={api} native={{ ...nativeFixture, copyQuestion }} />);
   await user.click(await screen.findByRole('button', { name: 'بدء المراجعة، طب' }));
   const copy = await screen.findByRole('button', { name: 'نسخ السؤال' });
-  expect(screen.getByRole('heading', { name: 'السؤال', level: 1 })).toHaveFocus();
+  await waitFor(() => {
+    expect(screen.getByRole('heading', { name: 'السؤال', level: 1 })).toHaveFocus();
+  });
   await user.click(copy);
   expect(copyQuestion).toHaveBeenCalledWith({
     sessionId: 'session-1',

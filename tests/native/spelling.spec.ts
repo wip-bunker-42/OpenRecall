@@ -1,4 +1,15 @@
-import { $, browser, expect, click, heading, audit, root, containing, command } from './helpers';
+import {
+  $,
+  $$,
+  browser,
+  expect,
+  click,
+  heading,
+  audit,
+  root,
+  containing,
+  command,
+} from './helpers';
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { ExportReport } from '../../src/shared/generated/ExportReport';
@@ -36,17 +47,12 @@ async function restore(path: string) {
   await heading('مجموعاتي');
 }
 async function exportInPlace(): Promise<ExportReport> {
-  const result = (await browser.executeAsync<unknown, []>((done) => {
+  return browser.execute(async () => {
     const native = window as unknown as {
       __TAURI_INTERNALS__: { invoke: (name: string) => Promise<ExportReport> };
     };
-    native.__TAURI_INTERNALS__
-      .invoke('export_backup')
-      .then(done)
-      .catch((error) => done({ error }));
-  })) as ExportReport | { error: unknown };
-  if ('error' in result) throw new Error(JSON.stringify(result.error));
-  return result;
+    return native.__TAURI_INTERNALS__.invoke('export_backup');
+  });
 }
 function assertNoAttempt(path: string) {
   const text = readFileSync(path, 'utf8');
@@ -194,7 +200,11 @@ describe('native spelling privacy, portability and process restart', () => {
       const freshSource = await command('getDeck', { deckId: source.id });
       await command('deleteDeck', { deckId: source.id, expectedRevision: freshSource.revision });
       await $('summary=عرض البطاقة الأصلية').click();
-      await expect($('p*=حُذفت البطاقة الأصلية')).toBeDisplayed();
+      // A word can occur in multiple variants of the deleted source.
+      await expect($$('.source-context')).toBeElementsArrayOfSize({ gte: 1 });
+      for (const context of await $$('.source-context')) {
+        await expect(context.$('p*=حُذفت البطاقة الأصلية')).toBeDisplayed();
+      }
       await expect($('textarea')).toHaveValue(marker);
       await audit('native-spelling-retained-deleted-source');
       await gradeEasy();
@@ -269,7 +279,9 @@ describe('native spelling privacy, portability and process restart', () => {
       const beforeDraft = await command('bootstrap', {});
       await selectSource(sourceSelector, second.id);
       await expect($('button=بدء المراجعة')).toBeDisabled();
-      await expect(policy).toBeDisabled();
+      // Discard remounts the policy fieldset. Check the live control, including
+      // the disabled state it inherits from the new fieldset.
+      await expect($('input[name="minIntervalSeconds"]:disabled')).toExist();
       await click('المجموعات');
       await expect($('h2=تغييرات غير محفوظة')).toBeDisplayed();
       await click('متابعة التعديل');

@@ -1,0 +1,11 @@
+{
+  "name": "@openrecall/domutils-compat",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "index.js",
+  "dependencies": {
+    "domutils": "4.1.2",
+    "domhandler": "6.0.1"
+  }
+}

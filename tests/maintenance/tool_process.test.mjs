@@ -21,7 +21,7 @@ test('resolves extensionless pnpm native executables installed by Actions on POS
 test('pinned pnpm runs directly without cmd shell argument concatenation', () => {
   const version = pnpmSync(['--version'], { encoding: 'utf8' });
   assert.equal(version.status, 0);
-  assert.equal(version.stdout.trim(), '12.15.0');
+  assert.equal(version.stdout.trim(), '12.31.0');
   assert.ok(!version.stderr.includes('DEP0190'));
   const literal = 'value with spaces; $() & literal';
   const result = pnpmSync(

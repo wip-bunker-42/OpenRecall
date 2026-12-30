@@ -76,9 +76,7 @@ export function ExcludedWords({
   }
   return (
     <>
-      <p>
-        السماح مجددًا يجمع الكلمة من المصدر الحالي إذا كانت موجودة فيه، ويبدأ تقدمًا جديدًا لها.
-      </p>
+      <p>السماح مجددًا يجمع الكلمة من المصدر الحالي إذا كانت موجودة فيه، ويبدأ تقدمًا جديدًا لها.</p>
       <FormErrors error={error} />
       <StatusRegion message={message} />
       {error && (

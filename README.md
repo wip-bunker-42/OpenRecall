@@ -141,7 +141,7 @@ reported separately in [verification results](docs/testing/automated-results.md)
 
 ## Development and verification
 
-Use Node 24.21, pnpm 12.15 and Rust 1.99 with MSVC Build Tools on Windows or the
+Use Node 26.15.1, pnpm 12.31.0 and Rust 1.101.0 with MSVC Build Tools on Windows or the
 [Tauri native prerequisites](https://v2.tauri.app/start/prerequisites/) on macOS/Linux.
 See [toolchain decisions](docs/development/toolchain.md).
 
