@@ -186,9 +186,21 @@ impl App {
                 },
             )
             .optional()?;
-        let origins=db.prepare("SELECT source_card_id,source_form_id,snapshot_id,first_seen_at FROM spelling_origins WHERE spelling_card_id=?1 ORDER BY rowid")?
-            .query_map([&card.id],|r|Ok(WordOrigin{spelling_card_id:card.id.clone(),source_card_id:r.get(0)?,source_form_id:r.get(1)?,snapshot_id:r.get(2)?,first_seen_at:r.get(3)?}))?
-            .collect::<Result<_,_>>()?;
+        let origins = db
+            .prepare(
+                "SELECT source_card_id,source_form_id,snapshot_id,first_seen_at
+                 FROM spelling_origins WHERE spelling_card_id=?1 ORDER BY rowid",
+            )?
+            .query_map([&card.id], |r| {
+                Ok(WordOrigin {
+                    spelling_card_id: card.id.clone(),
+                    source_card_id: r.get(0)?,
+                    source_form_id: r.get(1)?,
+                    snapshot_id: r.get(2)?,
+                    first_seen_at: r.get(3)?,
+                })
+            })?
+            .collect::<Result<_, _>>()?;
         let snapshots = db
             .prepare(
                 "SELECT payload FROM spelling_snapshots WHERE id IN
@@ -264,9 +276,16 @@ impl App {
     }
 
     pub(super) fn undo_step(&mut self, current: &Session) -> AppResult<Option<ReviewView>> {
-        let saved:Option<(String,Option<String>)>=self.store.conn.query_row(
-            "SELECT payload,reservation FROM review_steps WHERE session_id=?1 ORDER BY deletion LIMIT 1",
-            [&current.id],|r|Ok((r.get(0)?,r.get(1)?))).optional()?;
+        let saved: Option<(String, Option<String>)> = self
+            .store
+            .conn
+            .query_row(
+                "SELECT payload,reservation FROM review_steps
+                 WHERE session_id=?1 ORDER BY deletion LIMIT 1",
+                [&current.id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
         let Some((payload, reservation)) = saved else {
             return Ok(None);
         };

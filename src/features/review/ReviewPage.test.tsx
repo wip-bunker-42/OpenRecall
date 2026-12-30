@@ -28,6 +28,9 @@ it('undoes a choice edit before any persisted action', async () => {
   await user.click(screen.getByRole('button', { name: 'التراجع عن آخر إجراء' }));
   expect(rome).not.toBeChecked();
   expect(screen.getByRole('button', { name: 'تحقق من الإجابة' })).toBeDisabled();
+  await user.click(rome);
+  await user.keyboard('{Control>}z{/Control}');
+  expect(rome).not.toBeChecked();
 });
 
 it('copies an essay from the active display and offers direct ratings', async () => {

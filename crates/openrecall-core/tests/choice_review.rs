@@ -26,6 +26,29 @@ fn selected(ids: Value) -> Value {
 }
 
 #[test]
+fn restoring_a_deleted_feedback_card_keeps_the_committed_rating() {
+    let (mut f, frame, _) = setup();
+    let view = f.call(
+        "confirmChoices",
+        submission(&frame, json!({"kind":"unknown"})),
+    );
+    let feedback = &view["payload"];
+    let removed = f.call(
+        "deleteReviewCard",
+        json!({"sessionId":frame["sessionId"],"displayId":feedback["feedbackId"],
+            "expectedCardRevision":feedback["cardRevision"],"actionId":uuid::Uuid::new_v4()}),
+    );
+    assert_eq!(removed["state"], "summary");
+    let restored = f.call("undoReview", json!({"sessionId":frame["sessionId"]}));
+    assert_eq!(restored["state"], "choiceFeedback");
+    assert_eq!(restored["payload"]["feedbackId"], feedback["feedbackId"]);
+    assert_eq!(restored["payload"]["progress"]["completed"], 1);
+    let path = f.dir.path().join("feedback.json");
+    f.app.export_snapshot(&path).unwrap();
+    f.app.preview_restore(&path).unwrap();
+}
+
+#[test]
 fn correct_confirmation_keeps_four_grades_and_undo_restores_result() {
     let (mut f, frame, _) = setup();
     let order = &frame["choices"]["order"];

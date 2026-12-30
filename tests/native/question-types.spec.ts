@@ -152,6 +152,7 @@ describe('native typed questions and durable feedback', () => {
       )!;
       const frame = await command('readSession', { sessionId: session.sessionId });
       if (frame.state !== 'question') throw new Error('Expected a reserved choice question');
+      expect(frame.payload.form.language).toBe('en');
       await command('rateCard', {
         sessionId: session.sessionId,
         presentationId: frame.payload.presentationId,

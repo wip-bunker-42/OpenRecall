@@ -100,7 +100,11 @@ Card import accepts UTF-8 JSON, including a BOM, up to 50 MiB:
 ]
 ```
 
-`variants` can be absent or empty. Choose a file directly from a library row or deck, or paste JSON inside the deck. Clean batches import immediately. For invalid rows, duplicate matches or warnings, review the preview before any write. Select valid cards and explicitly exclude bad
+`variants` can be absent or empty. Each form accepts an optional `language` tag
+such as `en`, `en-GB` or `ar`. Choose a file directly from a library row or deck,
+or paste JSON inside the deck. Clean batches import immediately. For invalid rows,
+duplicate matches or warnings, review the preview before any write.
+Select valid cards and explicitly exclude bad
 forms. Duplicate identity uses NFC-normalized, whitespace-collapsed question and
 answer across ordinary decks; case, punctuation and diacritics remain significant.
 Managed spelling tasks do not exclude ordinary imports. Notes and question labels

@@ -214,6 +214,7 @@ fn parse_form(
     inherited: Option<QuestionType>,
 ) -> ImportForm {
     let mut form = ImportForm {
+        language: None,
         question_type: inherited.unwrap_or_default(),
         multiple_choice: None,
         question_title: None,
@@ -239,6 +240,30 @@ fn parse_form(
                 .issues
                 .push(issue(format!("{path}.questionType"), "invalidQuestionType")),
         }
+    }
+    match object.get("language") {
+        None | Some(Value::Null) => {}
+        Some(Value::String(value)) => {
+            let tag = value.trim();
+            if !tag.is_empty() {
+                if tag.len() <= 255
+                    && tag.starts_with(|c: char| c.is_ascii_alphabetic())
+                    && tag.split('-').all(|part| {
+                        !part.is_empty()
+                            && part.len() <= 8
+                            && part.bytes().all(|b| b.is_ascii_alphanumeric())
+                    })
+                {
+                    form.language = Some(tag.to_owned());
+                } else {
+                    form.issues
+                        .push(issue(format!("{path}.language"), "invalidLanguage"));
+                }
+            }
+        }
+        _ => form
+            .issues
+            .push(issue(format!("{path}.language"), "stringExpected")),
     }
     let recall = form.question_type == QuestionType::Recall;
     for (name, destination, required) in [
@@ -307,6 +332,7 @@ fn parse_form(
             "back",
             "notes",
             "variants",
+            "language",
             "questionTitle",
             "questionType",
         ]
@@ -530,7 +556,7 @@ impl App {
                     front: form.front.clone(),
                     back: form.back.clone(),
                     notes: form.notes.clone(),
-                    language: None,
+                    language: form.language.clone(),
                 });
                 inserted_forms += 1;
             }

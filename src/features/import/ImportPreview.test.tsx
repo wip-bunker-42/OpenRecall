@@ -45,6 +45,45 @@ it('opens the picker from the library and imports a clean batch without prompts'
   ]);
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
+it('asks before ignoring an unknown field even when every card is valid', async () => {
+  const user = userEvent.setup();
+  const issue = { field: '$[0].extra', code: 'unknownField' };
+  const first = importFixture.cards[0];
+  const commit = vi.fn();
+  const api = fixtureApi((r) => {
+    if (r.kind === 'previewImport')
+      return {
+        kind: r.kind,
+        payload: {
+          ...importFixture,
+          cards: [{ ...first, primary: { ...first.primary, warnings: [issue] }, variants: [] }],
+          warnings: [issue],
+          counts: {
+            ...importFixture.counts,
+            invalidCards: 0,
+            invalidForms: 0,
+            duplicateForms: 0,
+            warnings: 1,
+          },
+        },
+      };
+    if (r.kind === 'commitImport') commit();
+  });
+  render(
+    <ImportDialog
+      deckId="deck-1"
+      api={api}
+      native={nativeFixture}
+      onComplete={vi.fn()}
+      onCancel={vi.fn()}
+    />,
+  );
+  await user.click(screen.getByLabelText('محتوى JSON'));
+  await user.paste('[{"front":"Q","back":"A","extra":"test"}]');
+  await user.click(screen.getByRole('button', { name: 'استيراد' }));
+  expect(await screen.findByText(/حقل غير معروف/)).toBeVisible();
+  expect(commit).not.toHaveBeenCalled();
+});
 it('shows_resolved_titles_and_default_resets_as_plain_text', () => {
   const primary = { ...importFixture.cards[0].primary, questionTitle: 'ترجم' };
   const preview = {

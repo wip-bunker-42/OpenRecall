@@ -20,6 +20,30 @@ fn rows(db: &Connection, table: &str) -> Vec<String> {
         .map(Result::unwrap)
         .collect()
 }
+
+#[test]
+fn schema10_upgrade_keeps_the_active_card_and_adds_deletion_recovery() {
+    let mut f = Fixture::new();
+    let deck = f.deck("upgrade");
+    f.card(&deck, "Question", "Answer");
+    let session = f.call("startSession", json!({"deckId":deck}));
+    let frame = &session["payload"];
+    let db = Connection::open(f.dir.path().join("test.sqlite3")).unwrap();
+    db.execute_batch(
+        "DROP TRIGGER invalidate_review_steps; DROP TABLE review_steps; PRAGMA user_version=10;",
+    )
+    .unwrap();
+    let before = rows(&db, "cards");
+    f.reopen();
+    assert_eq!(rows(&db, "cards"), before);
+    f.call(
+        "deleteReviewCard",
+        json!({"sessionId":frame["sessionId"],"displayId":frame["presentationId"],
+            "expectedCardRevision":frame["cardRevision"],"actionId":uuid::Uuid::new_v4()}),
+    );
+    let undo = f.call("undoReview", json!({"sessionId":frame["sessionId"]}));
+    assert_eq!(undo["payload"]["card"]["id"], frame["card"]["id"]);
+}
 fn released_library(db: &Connection, raw: &Value) {
     for sql in [
         include_str!("../src/storage/migrations/001_settings.sql"),
