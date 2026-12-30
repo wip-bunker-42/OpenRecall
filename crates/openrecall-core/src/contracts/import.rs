@@ -13,6 +13,7 @@ pub struct DuplicateRef {
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportForm {
+    pub language: Option<String>,
     pub question_type: crate::domain::questions::QuestionType,
     pub multiple_choice: Option<crate::domain::questions::ChoiceSetDraft>,
     pub question_title: Option<String>,

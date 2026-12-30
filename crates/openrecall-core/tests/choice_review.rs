@@ -26,6 +26,29 @@ fn selected(ids: Value) -> Value {
 }
 
 #[test]
+fn restoring_a_deleted_feedback_card_keeps_the_committed_rating() {
+    let (mut f, frame, _) = setup();
+    let view = f.call(
+        "confirmChoices",
+        submission(&frame, json!({"kind":"unknown"})),
+    );
+    let feedback = &view["payload"];
+    let removed = f.call(
+        "deleteReviewCard",
+        json!({"sessionId":frame["sessionId"],"displayId":feedback["feedbackId"],
+            "expectedCardRevision":feedback["cardRevision"],"actionId":uuid::Uuid::new_v4()}),
+    );
+    assert_eq!(removed["state"], "summary");
+    let restored = f.call("undoReview", json!({"sessionId":frame["sessionId"]}));
+    assert_eq!(restored["state"], "choiceFeedback");
+    assert_eq!(restored["payload"]["feedbackId"], feedback["feedbackId"]);
+    assert_eq!(restored["payload"]["progress"]["completed"], 1);
+    let path = f.dir.path().join("feedback.json");
+    f.app.export_snapshot(&path).unwrap();
+    f.app.preview_restore(&path).unwrap();
+}
+
+#[test]
 fn correct_confirmation_keeps_four_grades_and_undo_restores_result() {
     let (mut f, frame, _) = setup();
     let order = &frame["choices"]["order"];
@@ -109,6 +132,9 @@ fn wrong_and_unknown_grade_once_keep_feedback_and_restore_selection_on_undo() {
             json!({"sessionId":frame["sessionId"],"feedbackId":feedback["feedbackId"]}),
         );
         assert_eq!(continued["payload"]["card"]["id"], arriving);
+        let back = f.call("undoReview", json!({"sessionId":frame["sessionId"]}));
+        assert_eq!(back["state"], "choiceFeedback");
+        assert_eq!(back["payload"]["feedbackId"], feedback["feedbackId"]);
         let undone = f.call("undoReview", json!({"sessionId":frame["sessionId"]}));
         assert_eq!(undone["payload"]["choices"]["order"], *order);
         let as_set = |value: &Value| {
@@ -158,6 +184,10 @@ fn last_incorrect_question_stays_until_continue_and_continue_is_idempotent() {
     assert_eq!(summary["state"], "summary");
     assert_eq!(summary["payload"]["attempts"], 1);
     assert_eq!(f.call("continueChoiceFeedback", acknowledgement), summary);
+    assert_eq!(
+        f.call("undoReview", session.clone())["state"],
+        "choiceFeedback"
+    );
     assert_eq!(f.call("undoReview", session)["state"], "question");
 }
 

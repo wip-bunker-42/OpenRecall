@@ -8,6 +8,7 @@ import { questionTypeLabel } from '../../shared/questionTypes';
 const reasons: Record<string, string> = {
   required: 'قيمة مطلوبة وغير فارغة',
   stringExpected: 'يلزم نص',
+  invalidLanguage: 'استخدم رمز لغة مثل en أو en-US أو ar',
   objectExpected: 'يلزم كائن بطاقة',
   arrayExpected: 'يلزم مصفوفة',
   nestedVariants: 'الصيغ المتداخلة غير مسموحة',

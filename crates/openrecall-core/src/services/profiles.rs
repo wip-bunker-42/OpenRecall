@@ -49,6 +49,7 @@ impl App {
             .filter(|s| decks.contains(&s.deck_id))
         {
             s.undo_id = None;
+            self.clear_review_steps(&s.id)?;
             self.store
                 .conn
                 .execute("DELETE FROM undo_records WHERE session_id=?1", [&s.id])?;

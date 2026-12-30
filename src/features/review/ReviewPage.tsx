@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { Api, NativeApi } from '../../shared/api';
 import type { Navigate } from '../../app/navigation';
 import type { ReviewFilter } from '../../shared/generated/ReviewFilter';
@@ -49,11 +49,33 @@ export function ReviewPage({
   const frame = view?.state === 'question' ? view.payload : null;
   const displayKey = frame && `${frame.sessionId}:${frame.presentationId}:${frame.cardRevision}`;
   const choiceDraft = frame ? drafts[frame.presentationId] : undefined;
+  const selected =
+    frame && choiceDraft?.revision === frame.cardRevision
+      ? choiceDraft.ids
+      : (frame?.choices?.selectedIds ?? []);
+  const [edit, setEdit] = useState<{ key: string; ids: string[] } | null>(null);
+  const choiceUndo = edit && edit.key === displayKey && !frame?.choices?.confirmedCorrect;
+  const canUndo = choiceUndo || view?.payload.canUndo;
+  function undo() {
+    if (choiceUndo && frame && edit) {
+      setDrafts((values) => ({
+        ...values,
+        [frame.presentationId]: { revision: frame.cardRevision, ids: edit.ids },
+      }));
+      setEdit(null);
+    } else if (view?.payload.canUndo) void session.undo();
+  }
+  const keyboardUndo = useEffectEvent((event: KeyboardEvent) => {
+    if (!canUndo) return;
+    event.preventDefault();
+    undo();
+  });
   const confirming = useRef<string | null>(null);
   function clearConfirmedDraft() {
     const id = confirming.current;
     confirming.current = null;
     if (!id) return;
+    setEdit(null);
     setDrafts((values) => {
       const next = { ...values };
       delete next[id];
@@ -78,15 +100,16 @@ export function ReviewPage({
         e.altKey ||
         s.busy ||
         s.pendingRating ||
-        target.closest('input,textarea,select,[contenteditable=true],[role=textbox]')
+        target.closest(
+          'textarea,select,[contenteditable=true],[role=textbox],input:not([type=radio]):not([type=checkbox])',
+        )
       )
         return;
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && s.view?.payload.canUndo) {
-        e.preventDefault();
-        void s.undo();
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        keyboardUndo(e);
         return;
       }
-      if (e.ctrlKey || e.metaKey) return;
+      if (e.ctrlKey || e.metaKey || target.closest('input')) return;
       if (
         e.code === 'Space' &&
         !target.closest('button,summary') &&
@@ -118,14 +141,27 @@ export function ReviewPage({
         >
           {deckId ? 'العودة إلى المجموعة' : 'العودة إلى المجموعات'}
         </button>
-        <button
-          disabled={busy || pendingRating || !view?.payload.canUndo}
-          onClick={() => void session.undo()}
-        >
-          التراجع عن آخر تقييم
+        <button disabled={busy || pendingRating || !canUndo} onClick={undo}>
+          التراجع عن آخر إجراء
         </button>
+        {(view?.state === 'question' || view?.state === 'choiceFeedback') && (
+          <button
+            className="danger"
+            disabled={busy || pendingRating}
+            onClick={async (event) => {
+              if (event.detail <= 1 && (await session.deleteCard())) setEdit(null);
+            }}
+          >
+            حذف البطاقة
+          </button>
+        )}
         {view && view.state !== 'summary' && (
-          <button disabled={busy || pendingRating} onClick={() => void session.end()}>
+          <button
+            disabled={busy || pendingRating}
+            onClick={async () => {
+              if (await session.end()) setEdit(null);
+            }}
+          >
             إنهاء الجلسة
           </button>
         )}
@@ -140,9 +176,11 @@ export function ReviewPage({
                 if (await session.retryRating()) clearConfirmedDraft();
               }}
             >
-              {session.pendingAction === 'confirmChoices'
-                ? 'إعادة محاولة تأكيد الإجابة'
-                : 'إعادة محاولة التقييم'}
+              {session.pendingAction === 'deleteReviewCard'
+                ? 'إعادة محاولة الحذف'
+                : session.pendingAction === 'confirmChoices'
+                  ? 'إعادة محاولة تأكيد الإجابة'
+                  : 'إعادة محاولة التقييم'}
             </button>
           )}
           <button
@@ -181,7 +219,9 @@ export function ReviewPage({
                       name={`review-filter-${sessionId}`}
                       value={f.value}
                       checked={view.payload.filter === f.value}
-                      onChange={() => void session.setFilter(f.value)}
+                      onChange={async () => {
+                        if (await session.setFilter(f.value)) setEdit(null);
+                      }}
                     />
                     {f.label}
                   </label>
@@ -228,17 +268,14 @@ export function ReviewPage({
               frame={frame}
               copy={native?.copyQuestion}
               disabled={busy || pendingRating}
-              selected={
-                choiceDraft?.revision === frame.cardRevision
-                  ? choiceDraft.ids
-                  : (frame.choices?.selectedIds ?? [])
-              }
-              onSelection={(ids) =>
+              selected={selected}
+              onSelection={(ids) => {
+                if (displayKey) setEdit({ key: displayKey, ids: selected });
                 setDrafts((values) => ({
                   ...values,
                   [frame.presentationId]: { revision: frame.cardRevision, ids },
-                }))
-              }
+                }));
+              }}
               onConfirm={async (submission) => {
                 confirming.current = frame.presentationId;
                 if (await session.confirmChoices(submission)) clearConfirmedDraft();

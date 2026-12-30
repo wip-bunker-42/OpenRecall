@@ -20,6 +20,30 @@ fn rows(db: &Connection, table: &str) -> Vec<String> {
         .map(Result::unwrap)
         .collect()
 }
+
+#[test]
+fn schema10_upgrade_keeps_the_active_card_and_adds_deletion_recovery() {
+    let mut f = Fixture::new();
+    let deck = f.deck("upgrade");
+    f.card(&deck, "Question", "Answer");
+    let session = f.call("startSession", json!({"deckId":deck}));
+    let frame = &session["payload"];
+    let db = Connection::open(f.dir.path().join("test.sqlite3")).unwrap();
+    db.execute_batch(
+        "DROP TRIGGER invalidate_review_steps; DROP TABLE review_steps; PRAGMA user_version=10;",
+    )
+    .unwrap();
+    let before = rows(&db, "cards");
+    f.reopen();
+    assert_eq!(rows(&db, "cards"), before);
+    f.call(
+        "deleteReviewCard",
+        json!({"sessionId":frame["sessionId"],"displayId":frame["presentationId"],
+            "expectedCardRevision":frame["cardRevision"],"actionId":uuid::Uuid::new_v4()}),
+    );
+    let undo = f.call("undoReview", json!({"sessionId":frame["sessionId"]}));
+    assert_eq!(undo["payload"]["card"]["id"], frame["card"]["id"]);
+}
 fn released_library(db: &Connection, raw: &Value) {
     for sql in [
         include_str!("../src/storage/migrations/001_settings.sql"),
@@ -198,7 +222,7 @@ fn schema8_upgrade_preserves_existing_payloads() {
     assert_eq!(
         db.pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0))
             .unwrap(),
-        10
+        openrecall_core::SCHEMA_VERSION
     );
     for (table, payloads) in tables.iter().zip(before) {
         assert_eq!(rows(&db, table), payloads, "{table}");
@@ -243,7 +267,7 @@ fn sqlite_prevents_a_second_spelling_kind() {
     assert_eq!(
         db.pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0))
             .unwrap(),
-        10
+        openrecall_core::SCHEMA_VERSION
     );
     let first = mark_empty_deck_spelling(&db, &first);
     let mut other = first.clone();
@@ -286,7 +310,7 @@ fn format2_storage_round_trips_spelling_rows() {
     assert_eq!(
         db.pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0))
             .unwrap(),
-        10
+        openrecall_core::SCHEMA_VERSION
     );
     let deck = mark_empty_deck_spelling(&db, &deck);
     let mut word = original.clone();
@@ -396,7 +420,7 @@ fn schema9_upgrade_preserves_backup_payload_and_live_undo() {
     assert_eq!(
         db.pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0))
             .unwrap(),
-        10
+        openrecall_core::SCHEMA_VERSION
     );
     for (name, payloads) in tables.iter().zip(before) {
         assert_eq!(rows(&db, name), payloads, "{name}");

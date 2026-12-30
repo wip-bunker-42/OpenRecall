@@ -53,7 +53,9 @@ describe('native typed questions and durable feedback', () => {
       await expect($('input[value="new"]')).toBeChecked();
       await click('متابعة المراجعة');
       await heading('وصلت بطاقة');
-      await click('التراجع عن آخر تقييم');
+      await click('التراجع عن آخر إجراء');
+      await expect($('button=متابعة المراجعة')).toBeDisplayed();
+      await click('التراجع عن آخر إجراء');
       await expect($('.choice-options input:checked')).toExist();
       expect((await command('getCard', { cardId: view.payload.cardId })).reviewCount).toBe(0);
       expect((await command('getCard', { cardId: arrival.id })).bag).toEqual(arrival.bag);
@@ -72,14 +74,14 @@ describe('native typed questions and durable feedback', () => {
       await expect($('p=اكتمل تصدير النسخة الاحتياطية.')).toBeDisplayed();
       const path = await $('.result p[dir="auto"]').getText();
       const backup = JSON.parse(readFileSync(path, 'utf8'));
-      expect(backup.schemaVersion).toBe(10);
+      expect(backup.schemaVersion).toBe(11);
       expect(backup.formatVersion).toBe(2);
       const fixture = resolve('crates/openrecall-core/tests/fixtures/backups/v0.2.0.json');
       await restore(fixture);
       const spelling = (await command('bootstrap', {})).resumableSessions[0];
       expect(spelling).toBeDefined();
       await click('استكمال مراجعة مجموعة التدرب على الكتابة');
-      await click('التراجع عن آخر تقييم');
+      await click('التراجع عن آخر إجراء');
       await heading('الكلمة');
       await click('إنهاء الجلسة');
       await heading('ملخص الجلسة');
@@ -141,10 +143,6 @@ describe('native typed questions and durable feedback', () => {
         ]),
       );
       await click('استيراد بطاقات JSON');
-      await click('اختيار ملف JSON');
-      await click('فحص JSON');
-      await expect($('h3=معاينة البطاقات')).toBeDisplayed();
-      await click('استيراد البطاقات المحددة');
       await expect($('dialog')).not.toExist();
       await click('بدء المراجعة');
       await heading('اختر مدينة');
@@ -154,6 +152,7 @@ describe('native typed questions and durable feedback', () => {
       )!;
       const frame = await command('readSession', { sessionId: session.sessionId });
       if (frame.state !== 'question') throw new Error('Expected a reserved choice question');
+      expect(frame.payload.form.language).toBe('en');
       await command('rateCard', {
         sessionId: session.sessionId,
         presentationId: frame.payload.presentationId,

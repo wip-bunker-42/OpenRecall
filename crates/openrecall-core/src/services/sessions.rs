@@ -153,6 +153,7 @@ impl App {
             return Err(AppError::new("sessionFinished"));
         }
         if s.filter != filter {
+            self.remember_step(&s, None)?;
             s.filter_changes.push(FilterChange {
                 at: self.clock.now().to_rfc3339(),
                 from: s.filter,
@@ -194,6 +195,9 @@ impl App {
             return Err(AppError::new("revealNotApplicable"));
         }
         self.checkpoint(&mut s);
+        if s.current.as_ref().is_some_and(|p| !p.answer_revealed) {
+            self.remember_step(&s, None)?;
+        }
         s.current
             .as_mut()
             .ok_or_else(|| AppError::new("noQuestion"))?
@@ -202,7 +206,11 @@ impl App {
     }
     pub(crate) fn end_session(&mut self, session_id: String) -> AppResult<ReviewView> {
         let mut s: Session = self.store.get("sessions", &session_id)?;
+        if s.status != "active" {
+            return Ok(ReviewView::Summary(self.session_summary(&s)?));
+        }
         self.checkpoint(&mut s);
+        self.remember_step(&s, None)?;
         s.choice_feedback = None;
         s.status = "ended".into();
         s.ended_at = Some(self.clock.now().to_rfc3339());
@@ -279,7 +287,7 @@ impl App {
                     completed: s.attempts,
                 },
                 next_due_at: self.next_due(&s.deck_id, s.filter)?,
-                can_undo: s.undo_id.is_some(),
+                can_undo: s.undo_id.is_some() || self.has_review_step(&s.id)?,
             };
             self.save_session(s)?;
             return Ok(ReviewView::ChoiceFeedback(Box::new(view)));
@@ -324,6 +332,7 @@ impl App {
             let ids = card.forms.iter().map(|f| f.id.clone()).collect::<Vec<_>>();
             let selected = reserve_form(&mut card.bag, &ids, self.random.as_mut())?;
             if card.bag != old_bag {
+                self.remember_reservation(&s.id, &card.id, &old_bag)?;
                 if let Some(undo_id) = &s.undo_id {
                     use crate::domain::review::{ActionRecord, UndoRecord};
                     let mut undo: UndoRecord = self.store.get("undo_records", undo_id)?;
@@ -415,7 +424,7 @@ impl App {
                 previews,
                 progress,
                 next_due_at,
-                can_undo: s.undo_id.is_some(),
+                can_undo: s.undo_id.is_some() || self.has_review_step(&s.id)?,
             };
             self.save_session(s)?;
             Ok(ReviewView::Question(Box::new(frame)))
@@ -426,7 +435,7 @@ impl App {
                 filter: s.filter,
                 next_due_at,
                 progress,
-                can_undo: s.undo_id.is_some(),
+                can_undo: s.undo_id.is_some() || self.has_review_step(&s.id)?,
             };
             self.save_session(s)?;
             Ok(ReviewView::EmptyFilter(empty))
@@ -463,7 +472,7 @@ impl App {
             matching_due_remaining: self.due_cards(&s.deck_id, s.filter)?.len() as u32,
             all_due_remaining: self.due_cards(&s.deck_id, ReviewFilter::All)?.len() as u32,
             next_due_at: self.next_due(&s.deck_id, s.filter)?,
-            can_undo: s.undo_id.is_some(),
+            can_undo: s.undo_id.is_some() || self.has_review_step(&s.id)?,
         })
     }
 }

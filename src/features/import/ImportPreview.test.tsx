@@ -4,6 +4,86 @@ import { ImportDialog } from './ImportDialog';
 import { fixtureApi, nativeFixture } from '../../test/mockApi';
 import { importFixture } from '../../test/cardFixtures';
 import { ImportPreview } from './ImportPreview';
+import { App } from '../../app/App';
+it('opens the picker from the library and imports a clean batch without prompts', async () => {
+  const user = userEvent.setup();
+  const pickImportFile = vi
+    .fn()
+    .mockResolvedValue({ name: 'cards.json', text: '[{"front":"Q","back":"A"}]' });
+  const commits: unknown[] = [];
+  const api = fixtureApi((r) => {
+    if (r.kind === 'previewImport') {
+      expect(r.payload.deckId).toBe('deck-1');
+      return {
+        kind: r.kind,
+        payload: {
+          ...importFixture,
+          cards: [{ ...importFixture.cards[0], variants: [] }],
+          counts: { ...importFixture.counts, invalidCards: 0, invalidForms: 0, duplicateForms: 0 },
+        },
+      };
+    }
+    if (r.kind === 'commitImport') {
+      commits.push(r.payload);
+      return {
+        kind: r.kind,
+        payload: { insertedCards: 1, insertedForms: 1, excludedCards: 0, excludedForms: 0 },
+      };
+    }
+  });
+  render(<App api={api} native={{ ...nativeFixture, pickImportFile }} />);
+  await user.click(await screen.findByRole('button', { name: 'استيراد بطاقات إلى طب' }));
+  expect(await screen.findByText(/استُوردت ١ بطاقة/)).toBeVisible();
+  expect(pickImportFile).toHaveBeenCalledTimes(1);
+  expect(commits).toEqual([
+    {
+      previewId: 'preview-1',
+      libraryRevision: 'library-revision',
+      selectedCardKeys: ['card-0'],
+      excludedFormKeys: [],
+    },
+  ]);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+it('asks before ignoring an unknown field even when every card is valid', async () => {
+  const user = userEvent.setup();
+  const issue = { field: '$[0].extra', code: 'unknownField' };
+  const first = importFixture.cards[0];
+  const commit = vi.fn();
+  const api = fixtureApi((r) => {
+    if (r.kind === 'previewImport')
+      return {
+        kind: r.kind,
+        payload: {
+          ...importFixture,
+          cards: [{ ...first, primary: { ...first.primary, warnings: [issue] }, variants: [] }],
+          warnings: [issue],
+          counts: {
+            ...importFixture.counts,
+            invalidCards: 0,
+            invalidForms: 0,
+            duplicateForms: 0,
+            warnings: 1,
+          },
+        },
+      };
+    if (r.kind === 'commitImport') commit();
+  });
+  render(
+    <ImportDialog
+      deckId="deck-1"
+      api={api}
+      native={nativeFixture}
+      onComplete={vi.fn()}
+      onCancel={vi.fn()}
+    />,
+  );
+  await user.click(screen.getByLabelText('محتوى JSON'));
+  await user.paste('[{"front":"Q","back":"A","extra":"test"}]');
+  await user.click(screen.getByRole('button', { name: 'استيراد' }));
+  expect(await screen.findByText(/حقل غير معروف/)).toBeVisible();
+  expect(commit).not.toHaveBeenCalled();
+});
 it('shows_resolved_titles_and_default_resets_as_plain_text', () => {
   const primary = { ...importFixture.cards[0].primary, questionTitle: 'ترجم' };
   const preview = {
@@ -70,7 +150,7 @@ it('resets selection to the fresh preview after a conflict', async () => {
   );
   await user.click(screen.getByLabelText('محتوى JSON'));
   await user.paste('[]');
-  await user.click(screen.getByRole('button', { name: 'فحص JSON' }));
+  await user.click(screen.getByRole('button', { name: 'استيراد' }));
   await user.click(screen.getByRole('button', { name: 'استيراد البطاقات المحددة' }));
   await user.click(screen.getByRole('button', { name: 'تحديث المعاينة وإعادة تحديد البطاقات' }));
   expect(screen.getByLabelText('استيراد البطاقة ١')).not.toBeChecked();
@@ -144,7 +224,7 @@ it('previews without writes and requires explicit exclusion of invalid and dupli
   );
   await user.click(screen.getByLabelText('محتوى JSON'));
   await user.paste('[]');
-  await user.click(screen.getByRole('button', { name: 'فحص JSON' }));
+  await user.click(screen.getByRole('button', { name: 'استيراد' }));
   expect(screen.getByLabelText('استيراد البطاقة ١')).toBeChecked();
   expect(screen.getByLabelText('استيراد البطاقة ٢')).toBeDisabled();
   for (const text of screen.getAllByText('سؤال عربي English'))

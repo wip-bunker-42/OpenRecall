@@ -53,6 +53,7 @@ impl App {
         }
         let mut session: Session = self.store.get("sessions", &input.session_id)?;
         self.checkpoint(&mut session);
+        let before = session.clone();
         if session.status != "active" {
             return Err(AppError::new("sessionFinished"));
         }
@@ -94,6 +95,7 @@ impl App {
         };
         if outcome == ChoiceOutcome::Correct {
             choices.confirmed_correct = true;
+            self.remember_step(&before, Some(&action.id))?;
             self.save_action(&action)?;
             self.session_view(&mut session)
         } else {
@@ -119,6 +121,7 @@ impl App {
             if feedback.id != feedback_id {
                 return Err(AppError::new("invalidFeedback"));
             }
+            self.remember_step(&session, None)?;
             session.choice_feedback = None;
         }
         self.checkpoint(&mut session);

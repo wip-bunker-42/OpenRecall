@@ -18,9 +18,9 @@ export function SpellingQuestion({
   const input = useRef<HTMLTextAreaElement>(null);
   const id = useId();
   useLayoutEffect(() => {
+    input.current?.setSelectionRange(0, frame.form.front.length);
     input.current?.focus();
-    input.current?.setSelectionRange(0, 0);
-  }, [frame.presentationId]);
+  }, [frame.presentationId, frame.form.front]);
   return (
     <div className="study-column">
       <section aria-labelledby={`${id}-word`}>
@@ -36,7 +36,6 @@ export function SpellingQuestion({
         ref={input}
         defaultValue={`${frame.form.front}\n`}
         id={`${id}-practice`}
-        aria-describedby={`${id}-help`}
         lang="en"
         dir="ltr"
         spellCheck={false}
@@ -44,11 +43,14 @@ export function SpellingQuestion({
         autoComplete="off"
         autoCapitalize="off"
       />
-      <p className="field-help" id={`${id}-help`}>
-        الكلمة في السطر الأول، وتحته سطر للكتابة الحرة دون تصحيح أو مقارنة. تختفي الكتابة بمجرد
-        مغادرة البطاقة؛ عند العودة يبدأ الحقل بالكلمة من جديد.
-      </p>
       <RatingButtons frame={frame} onRate={onRate} disabled={disabled || !frame.canRate} />
+      <details className="field-help">
+        <summary>طريقة التدريب</summary>
+        <p>
+          الكلمة محددة في السطر الأول. اكتب بدلًا منها أو انتقل للسطر التالي. تختفي الكتابة بمجرد
+          مغادرة البطاقة وتعود الكلمة الأصلية عند الرجوع.
+        </p>
+      </details>
       <SourceContexts api={api} cardId={frame.card.id} />
     </div>
   );

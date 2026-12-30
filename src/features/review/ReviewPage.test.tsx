@@ -15,6 +15,24 @@ import type { Response } from '../../shared/generated/Response';
 import { App } from '../../app/App';
 import { ReviewQuestion } from './ReviewQuestion';
 
+it('undoes a choice edit before any persisted action', async () => {
+  const user = userEvent.setup();
+  const api = fixtureApi((r) => {
+    if (r.kind === 'readSession') return { kind: r.kind, payload: choiceFixture };
+    if (r.kind === 'setSessionActivity')
+      return { kind: r.kind, payload: { activeMs: 0, questionMs: 0 } };
+  });
+  render(<ReviewPage sessionId="session-1" api={api} navigate={vi.fn()} />);
+  const rome = await screen.findByRole('radio', { name: 'Rome' });
+  await user.click(rome);
+  await user.click(screen.getByRole('button', { name: 'التراجع عن آخر إجراء' }));
+  expect(rome).not.toBeChecked();
+  expect(screen.getByRole('button', { name: 'تحقق من الإجابة' })).toBeDisabled();
+  await user.click(rome);
+  await user.keyboard('{Control>}z{/Control}');
+  expect(rome).not.toBeChecked();
+});
+
 it('copies an essay from the active display and offers direct ratings', async () => {
   const copyQuestion = vi.fn().mockResolvedValue(undefined);
   const api = fixtureApi((r) => {
@@ -287,7 +305,7 @@ it('reveals label-only headings with correct focus, accessible intervals, summar
   expect(await screen.findByRole('heading', { level: 1, name: 'ملخص الجلسة' })).toHaveFocus();
   expect(screen.getByText(/موعد المراجعة الجديد/)).toBeVisible();
   await user.keyboard('{Shift>}{Tab}{/Shift}');
-  expect(screen.getByRole('button', { name: 'التراجع عن آخر تقييم' })).toHaveFocus();
+  expect(screen.getByRole('button', { name: 'التراجع عن آخر إجراء' })).toHaveFocus();
   await user.keyboard('{Control>}z{/Control}');
   expect(await screen.findByRole('heading', { level: 2, name: 'الإجابة' })).toHaveFocus();
   expect(calls.filter((r) => r.kind === 'rateCard')).toHaveLength(1);

@@ -6,6 +6,7 @@ mod library;
 mod profiles;
 mod question_copy;
 mod restart;
+mod review_steps;
 mod reviews;
 mod sessions;
 mod spelling;

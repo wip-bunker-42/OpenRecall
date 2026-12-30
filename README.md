@@ -18,7 +18,7 @@ Linux x64 packages. macOS downloads remain available in releases through 0.2.0.
   Explicit word deletion creates an exclusion; allowing collection again uses the
   current source with fresh progress.
 - Spelling review prefills the target on the native textarea's first line, with
-  focus and a collapsed caret at its beginning and a blank line below. Typing is
+  the word selected and a blank line below. Instructions open on request. Typing is
   uncontrolled and disposable: leaving the presentation destroys every user edit,
   including on undo or restart. The application never reads/copies attempts, checks
   spelling or grades automatically. The four grades are available immediately.
@@ -44,6 +44,7 @@ Linux x64 packages. macOS downloads remain available in releases through 0.2.0.
   rating's accessible name includes its approximate interval; the committed result
   shows the actual next due time. Undo restores the previous question, answer,
   learning state, form bag, queue and session counters.
+- Delete the current card and all its forms directly during review. Undo restores the card, logs, spelling sources and session state. Local deletion recovery stays out of portable backups. Undo also covers reveal, filters, choice confirmation, continuing feedback and manual session end.
 - Session summaries distinguish attempts, unique cards, ratings and active study
   time. Review headings are the labels `السؤال` (H1), `الإجابة` (H2) and
   `الملاحظات` (H3 when notes exist). Card content remains ordinary text.
@@ -99,8 +100,11 @@ Card import accepts UTF-8 JSON, including a BOM, up to 50 MiB:
 ]
 ```
 
-`variants` can be absent or empty. Preview shows invalid rows/forms and duplicate
-matches before any library write. Select valid cards and explicitly exclude bad
+`variants` can be absent or empty. Each form accepts an optional `language` tag
+such as `en`, `en-GB` or `ar`. Choose a file directly from a library row or deck,
+or paste JSON inside the deck. Clean batches import immediately. For invalid rows,
+duplicate matches or warnings, review the preview before any write.
+Select valid cards and explicitly exclude bad
 forms. Duplicate identity uses NFC-normalized, whitespace-collapsed question and
 answer across ordinary decks; case, punctuation and diacritics remain significant.
 Managed spelling tasks do not exclude ordinary imports. Notes and question labels
