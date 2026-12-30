@@ -1,5 +1,10 @@
 # Linux GLib dependency assessment
 
+OpenRecall 0.3.3 resolves glib 0.22.11 in Cargo.lock. The older 0.18.5
+dependency has left the graph. The assessment below covers earlier releases.
+
+## Historical assessment
+
 Dependabot reports medium-severity GHSA-wrw7-89jp-8q8g / RUSTSEC-2024-0429 in glib 0.18.5. The locked Linux target requires it through GTK3, WebKitGTK and Tauri. Windows and macOS dependency graphs do not include this crate.
 
 The affected API is `VariantStrIter`, created by `Variant::array_iter_str`. Inspection of the application and downloaded locked Linux dependency sources found references only in GLib's own definitions, examples and tests. No production call site was identified. This is a reachability assessment, not proof that every possible execution is unaffected, and the dependency is not patched.

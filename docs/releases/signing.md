@@ -120,4 +120,4 @@ backups are independent of release credentials.
 Sources: [Tauri updater](https://v2.tauri.app/plugin/updater/),
 [Windows packaging](https://v2.tauri.app/distribute/windows-installer/),
 [build configuration](https://v2.tauri.app/reference/config/), and the pinned
-`tauri-plugin-updater` 2.14.0 source/API, including signed-version validation.
+`tauri-plugin-updater` 2.14.1 source/API, including signed-version validation.

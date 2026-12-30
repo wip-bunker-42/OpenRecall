@@ -10,18 +10,19 @@ export { browser, $, $$, expect };
 export const root = process.env.OPENRECALL_NATIVE_ROOT!;
 /** Typed real IPC used only against the runner's isolated synthetic library. */
 export async function command<K extends Kind>(kind: K, payload: Input<K>): Promise<Output<K>> {
-  const result = (await browser.executeAsync<unknown, [Request]>(
-    (request, done) => {
+  const result = await browser.execute(
+    async (request: Request) => {
       const native = window as unknown as {
         __TAURI_INTERNALS__: { invoke: (name: string, input: unknown) => Promise<Response> };
       };
-      native.__TAURI_INTERNALS__
-        .invoke('execute', { request })
-        .then(done)
-        .catch((error) => done({ rejected: true, detail: JSON.stringify(error) }));
+      try {
+        return await native.__TAURI_INTERNALS__.invoke('execute', { request });
+      } catch (error) {
+        return { rejected: true, detail: JSON.stringify(error) };
+      }
     },
     { kind, payload } as Request,
-  )) as Response | { rejected: true; detail: string };
+  );
   if ('rejected' in result) throw new Error(`Synthetic native ${kind}: ${result.detail}`);
   expect(result.kind).toBe(kind);
   return result.payload as Output<K>;
@@ -41,9 +42,9 @@ export async function containing(selector: string, text: string) {
 }
 export async function audit(name: string) {
   await browser.execute(axe.source);
-  const result = (await browser.executeAsync((done) => {
-    (window as unknown as { axe: { run: () => Promise<AxeResults> } }).axe.run().then(done);
-  })) as AxeResults;
+  const result = await browser.execute(async () =>
+    (window as unknown as { axe: { run: () => Promise<AxeResults> } }).axe.run(),
+  );
   expect(result.passes.length).toBeGreaterThan(0);
   expect(
     result.violations.map((v) => ({ id: v.id, targets: v.nodes.map((n) => n.target) })),

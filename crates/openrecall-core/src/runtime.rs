@@ -25,7 +25,7 @@ impl Clock for SystemClock {
 pub struct SystemRandom(rand::rngs::StdRng);
 impl Default for SystemRandom {
     fn default() -> Self {
-        Self(rand::rngs::StdRng::from_os_rng())
+        Self(rand::rngs::StdRng::try_from_rng(&mut rand::rngs::SysRng).expect("OS random seed"))
     }
 }
 impl RandomSource for SystemRandom {

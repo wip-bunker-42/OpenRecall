@@ -13,7 +13,7 @@ await mkdir('licenses/sources', { recursive: true });
 const crates = new Map(),
   mpl = new Map();
 let rust =
-  'OpenRecall Rust third-party license texts\nGenerated with cargo-about 0.9.2 for the four production targets; development/build-only dependencies excluded.\n\n';
+  'OpenRecall Rust third-party license texts\nGenerated with cargo-about 0.9.3 for the four production targets; development/build-only dependencies excluded.\n\n';
 function sourceUrl(crate) {
   return `https://crates.io/api/v1/crates/${encodeURIComponent(crate.name)}/${encodeURIComponent(crate.version)}/download`;
 }
@@ -75,7 +75,7 @@ for (const crate of mpl.values()) {
   sourceArchives.push({ file: name, sha256: createHash('sha256').update(bytes).digest('hex') });
 }
 const manifest = {
-  generator: 'cargo-about 0.9.2; pnpm licenses --prod',
+  generator: 'cargo-about 0.9.3; pnpm licenses --prod',
   cargoLockSha256: createHash('sha256')
     .update(await readFile('Cargo.lock'))
     .digest('hex'),

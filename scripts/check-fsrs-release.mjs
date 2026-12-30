@@ -53,6 +53,25 @@ export function inspectFsrsRelease(metadata, source, goldenResults) {
     return result('goldensNotPassed');
   return result('compatible');
 }
+export function planFsrsProbe(manifest, lock, versions) {
+  const pin = parseEnginePin(manifest, lock);
+  let release;
+  for (const item of versions) {
+    if (item.yanked || !stable.test(item.num)) continue;
+    if (!release || newer(item.num, release.num)) release = item;
+  }
+  if (!release) throw new Error('No stable fsrs release found');
+  const metadata = {
+    version: release.num,
+    currentVersion: pin.currentVersion,
+    yanked: release.yanked,
+  };
+  if (!newer(release.num, pin.currentVersion)) return { metadata, manifest: null };
+  const pattern = /^fsrs[ \t]*=[ \t]*(?:"[^"\r\n]+"|\{[^}\r\n]+\})[ \t]*$/gm;
+  if ([...manifest.matchAll(pattern)].length !== 1)
+    throw new Error('Pinned engine declaration changed; inspect watcher integration');
+  return { metadata, manifest: manifest.replace(pattern, `fsrs = "=${release.num}"`) };
+}
 async function sourceText(folder) {
   let text = '';
   for (const entry of await readdir(folder, { withFileTypes: true })) {
@@ -69,21 +88,6 @@ async function probe(output) {
   if (process.env.GITHUB_ACTIONS !== 'true')
     throw new Error('Live upstream probes run only in the isolated GitHub probe job');
   const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-  const pin = parseEnginePin(
-    await readFile(join(root, 'crates/openrecall-core/Cargo.toml'), 'utf8'),
-    await readFile(join(root, 'Cargo.lock'), 'utf8'),
-  );
-  if (!pin.gitPinned) {
-    await writeFile(
-      output,
-      JSON.stringify({
-        actionable: false,
-        version: pin.currentVersion,
-        reason: 'alreadyUsingRegistry',
-      }),
-    );
-    return;
-  }
   const response = await fetch('https://crates.io/api/v1/crates/fsrs', {
     headers: {
       'User-Agent': 'OpenRecall FSRS compatibility watcher (github.com/wip-bunker-42/OpenRecall)',
@@ -91,15 +95,13 @@ async function probe(output) {
   });
   if (!response.ok) throw new Error(`crates.io lookup failed: ${response.status}`);
   const info = await response.json();
-  const release = info.versions.find((item) => !item.yanked && stable.test(item.num));
-  if (!release) throw new Error('No stable fsrs release found');
-  const metadata = {
-    version: release.num,
-    currentVersion: pin.currentVersion,
-    yanked: release.yanked,
-  };
+  const { metadata, manifest: candidate } = planFsrsProbe(
+    await readFile(join(root, 'crates/openrecall-core/Cargo.toml'), 'utf8'),
+    await readFile(join(root, 'Cargo.lock'), 'utf8'),
+    info.versions,
+  );
   let result = inspectFsrsRelease(metadata, '', []);
-  if (result.reason === 'notNewStableRelease') {
+  if (candidate === null) {
     await writeFile(output, JSON.stringify(result));
     return;
   }
@@ -125,18 +127,11 @@ async function probe(output) {
       '[workspace]\nmembers=["crates/openrecall-core"]\nresolver="3"\n[workspace.package]\nversion="0.1.0"\nedition="2024"\nrust-version="1.90"\nlicense="MIT"\n',
     );
     const manifestPath = join(folder, 'crates/openrecall-core/Cargo.toml');
-    const manifest = await readFile(manifestPath, 'utf8');
-    const pattern = /fsrs\s*=\s*\{[^}]+\}/g;
-    if ([...manifest.matchAll(pattern)].length !== 1)
-      throw new Error('Pinned engine declaration changed; inspect watcher integration');
-    await writeFile(
-      manifestPath,
-      manifest.replace(pattern, `fsrs = { version = "=${release.num}" }`),
-    );
+    await writeFile(manifestPath, candidate);
     const metadataRun = cargo(['metadata', '--format-version', '1']);
     if (metadataRun.status !== 0) throw new Error('Cannot resolve candidate crate metadata');
     const packages = JSON.parse(metadataRun.stdout).packages;
-    const fsrs = packages.find((pkg) => pkg.name === 'fsrs' && pkg.version === release.num);
+    const fsrs = packages.find((pkg) => pkg.name === 'fsrs' && pkg.version === metadata.version);
     if (!fsrs) throw new Error('Candidate crate metadata missing');
     const source = await sourceText(join(dirname(fsrs.manifest_path), 'src'));
     result = inspectFsrsRelease(metadata, source, []);
@@ -180,7 +175,7 @@ async function notify(input) {
     marker: `<!-- openrecall-fsrs-release:${result.version} -->`,
     label: 'fsrs-release',
     title: `Published FSRS ${result.version} passed FSRS-7 compatibility checks`,
-    body: `The published crate passed the current FSRS-7 state/intraday numerical goldens and real optimizer tests in the isolated probe job.\n\nOpen a separately reviewed migration PR replacing the pinned Git source with fsrs = "=${result.version}". Keep the 34-parameter model, stability_fast, intraday scheduling, training gates and numerical goldens. Re-run the full quality/native/release checks. This migration is deliberately excluded from automatic merging.\n\n[Published crate](https://crates.io/crates/fsrs/${result.version})`,
+    body: `The published crate passed the current FSRS-7 state/intraday numerical goldens and real optimizer tests in the isolated probe job.\n\nOpen a separately reviewed migration PR updating the engine pin to fsrs = "=${result.version}". Keep the 34-parameter model, stability_fast, intraday scheduling, training gates and numerical goldens. Re-run the full quality/native/release checks. This migration is deliberately excluded from automatic merging.\n\n[Published crate](https://crates.io/crates/fsrs/${result.version})`,
   });
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

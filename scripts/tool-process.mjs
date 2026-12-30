@@ -23,7 +23,7 @@ export function pnpmInvocation(env = process.env, platform = process.platform) {
       if (existsSync(path)) return { command: process.execPath, prefix: [realpathSync(path)] };
   }
   throw new Error(
-    'Cannot locate a direct pnpm JavaScript/executable entry point. Install pinned pnpm 12.15.0.',
+    'Cannot locate a direct pnpm JavaScript/executable entry point. Install pinned pnpm 12.31.0.',
   );
 }
 export function pnpmSync(args, options = {}) {

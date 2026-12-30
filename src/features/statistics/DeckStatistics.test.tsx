@@ -15,9 +15,7 @@ it('exposes logical-card/form counts and empty recall metrics in accessible tabl
     'لا توجد نتائج',
   );
   expect(document.body).not.toHaveTextContent('NaN');
-  expect(
-    screen.queryByRole('table', { name: 'الاستحقاقات خلال ٣٠ يومًا' }),
-  ).not.toBeInTheDocument();
+  expect(screen.queryByRole('table', { name: 'الاستحقاقات خلال ٣٠ يومًا' })).not.toBeInTheDocument();
   await user.click(screen.getByText('توقعات الاستحقاق'));
   expect(screen.getByRole('table', { name: 'الاستحقاقات خلال ٣٠ يومًا' })).toBeVisible();
   expect(screen.getByText('إحصاءات هذه المجموعة')).toBeVisible();

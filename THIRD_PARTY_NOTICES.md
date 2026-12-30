@@ -14,9 +14,9 @@ include this notice and the full texts in the `licenses` resource directory.
   Unmodified MPL-2.0 crate source archives are additionally provided under
   `licenses/sources/` and bundled with the application.
 
-FSRS comes from the pinned open-spaced-repetition/fsrs-rs Git revision documented
-in README and Cargo.lock. Its package version alone does not identify the FSRS-7
-model. The font is unmodified Noto Sans Arabic, copyright The Noto Project Authors,
+FSRS comes from the published fsrs 7.0.0 crate pinned in the core manifest.
+Cargo.lock records the source and checksum.
+The font is unmodified Noto Sans Arabic, copyright The Noto Project Authors,
 distributed under SIL Open Font License 1.1. Its complete license accompanies the
 bundled font files.
 
@@ -25,7 +25,7 @@ Runtime installer. WebView2 is Microsoft software governed by its own terms;
 see [Microsoft WebView2](https://developer.microsoft.com/microsoft-edge/webview2/).
 Operating-system components and system WebKitGTK remain their vendors' software.
 
-To refresh this catalog, use cargo-about 0.9.2 with `about.toml`:
+To refresh this catalog, use cargo-about 0.9.3 with `about.toml`:
 
 ```sh
 cargo about generate --workspace --locked --fail --format json -o target/rust-licenses.json

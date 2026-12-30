@@ -36,17 +36,12 @@ async function restore(path: string) {
   await heading('مجموعاتي');
 }
 async function exportInPlace(): Promise<ExportReport> {
-  const result = (await browser.executeAsync<unknown, []>((done) => {
+  return browser.execute(async () => {
     const native = window as unknown as {
       __TAURI_INTERNALS__: { invoke: (name: string) => Promise<ExportReport> };
     };
-    native.__TAURI_INTERNALS__
-      .invoke('export_backup')
-      .then(done)
-      .catch((error) => done({ error }));
-  })) as ExportReport | { error: unknown };
-  if ('error' in result) throw new Error(JSON.stringify(result.error));
-  return result;
+    return native.__TAURI_INTERNALS__.invoke('export_backup');
+  });
 }
 function assertNoAttempt(path: string) {
   const text = readFileSync(path, 'utf8');
