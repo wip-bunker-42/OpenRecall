@@ -13,7 +13,7 @@ describe('real offline editing, profiles and portable restore', () => {
     await expect($('p=مؤقت')).toBeDisplayed();
     const row = await containing('li.collection', 'مؤقت');
     await row.$('button:not(.danger)').click();
-    await $('dialog textarea').setValue('بطاقة معدلة');
+    await $('dialog textarea[id$="-front"]').setValue('بطاقة معدلة');
     await click('حفظ البطاقة');
     await expect($('p=بطاقة معدلة')).toBeDisplayed();
     const edited = await containing('li.collection', 'بطاقة معدلة');

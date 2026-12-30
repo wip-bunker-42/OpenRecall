@@ -13,14 +13,8 @@ describe('Windows WebView2 keyboard and native focus lifecycle', () => {
       const tauri = (
         window as unknown as {
           __TAURI__: {
-            window: {
-              getCurrentWindow: () => {
-                hide: () => Promise<void>;
-                show: () => Promise<void>;
-                setFocus: () => Promise<void>;
-              };
-            };
-            webview: { getCurrentWebview: () => { setFocus: () => Promise<void> } };
+            window: typeof import('@tauri-apps/api/window');
+            webview: typeof import('@tauri-apps/api/webview');
           };
         }
       ).__TAURI__;
@@ -28,32 +22,32 @@ describe('Windows WebView2 keyboard and native focus lifecycle', () => {
       const webview = tauri.webview.getCurrentWebview();
       let blurred = 0,
         focused = 0;
-      const blur = () => blurred++,
-        focus = () => focused++;
-      const waitFor = async (condition: () => boolean) => {
+      const waitFor = async (stage: string, condition: () => boolean | Promise<boolean>) => {
         const limit = performance.now() + 5000;
-        while (!condition() && performance.now() < limit)
+        while (!(await condition()) && performance.now() < limit)
           await new Promise((resolve) => setTimeout(resolve, 50));
-        if (!condition()) throw new Error('Native focus transition was not observed');
+        if (!(await condition()))
+          throw new Error(`Missing ${stage} (blur=${blurred}, focus=${focused})`);
       };
+      await win.setFocus();
+      await webview.setFocus();
+      await waitFor('visible window', () => win.isVisible());
+      // The embedded Tauri driver in v2 emulates DOM focus in WebView2.
+      // Observe the real window events and independently check the active control.
+      const unlisten = await win.onFocusChanged(({ payload }) => {
+        if (!payload) blurred++;
+        else if (blurred > 0) focused++;
+      });
       try {
-        await win.setFocus();
-        await webview.setFocus();
-        await waitFor(() => document.hasFocus());
-        window.addEventListener('blur', blur);
-        window.addEventListener('focus', focus);
         await win.hide();
-        await waitFor(() => blurred > 0);
+        await waitFor('blur after hide', async () => blurred > 0 && !(await win.isVisible()));
         await win.show();
         await win.setFocus();
         await webview.setFocus();
-        await waitFor(() => focused > 0 && document.hasFocus());
+        await waitFor('focus after show', () => focused > 0 && win.isVisible());
         return { blurred, focused, active: document.activeElement?.textContent };
-      } catch (error) {
-        return { error: String(error), blurred, focused };
       } finally {
-        window.removeEventListener('blur', blur);
-        window.removeEventListener('focus', focus);
+        await unlisten();
       }
     });
     expect(result).toEqual(
@@ -63,8 +57,8 @@ describe('Windows WebView2 keyboard and native focus lifecycle', () => {
         active: 'إنشاء مجموعة',
       }),
     );
-    expect((result as { blurred: number }).blurred).toBeGreaterThan(0);
-    expect((result as { focused: number }).focused).toBeGreaterThan(0);
+    expect(result.blurred).toBeGreaterThan(0);
+    expect(result.focused).toBeGreaterThan(0);
     await expect(create).toBeFocused();
     await audit('native-refocused');
   });
