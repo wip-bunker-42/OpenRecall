@@ -133,6 +133,7 @@ pub enum Request {
     },
     CommitImport(CommitImportInput),
     RateCard(RateInput),
+    DeleteReviewCard(review::DeleteReviewCardInput),
     ConfirmChoices(ConfirmChoicesInput),
     ContinueChoiceFeedback {
         session_id: String,
@@ -244,6 +245,7 @@ pub enum Response {
     PreviewImport(ImportPreview),
     CommitImport(ImportReport),
     RateCard(ReviewView),
+    DeleteReviewCard(ReviewView),
     ConfirmChoices(ReviewView),
     ContinueChoiceFeedback(ReviewView),
     UndoReview(ReviewView),

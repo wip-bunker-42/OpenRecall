@@ -35,7 +35,7 @@ jobs:
           path: ../changes.patch
       - run: pnpm exec vitest run src/features/import/ImportPreview.test.tsx src/features/spelling/SpellingQuestion.test.tsx src/features/review/ReviewPage.test.tsx
         if: always()
-      - run: cargo test --locked -p openrecall-core --test review_actions
+      - run: cargo test --locked -p openrecall-core --no-fail-fast --test review_actions --test spelling_collection
         if: always()
   quality:
     name: quality
