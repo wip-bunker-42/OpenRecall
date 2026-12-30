@@ -21,7 +21,8 @@ test('spelling focus, disposable input, saved context, direct grade, filter and 
   await expect(field).toBeFocused();
   expect(
     await field.evaluate((e: HTMLTextAreaElement) => [e.selectionStart, e.selectionEnd]),
-  ).toEqual([0, 0]);
+  ).toEqual([0, 7]);
+  await expect(field).toHaveAccessibleDescription('');
   await expect(app.getByRole('heading', { name: 'الكلمة', level: 1 })).toBeVisible();
   await expect(app.getByRole('button', { name: 'عرض الإجابة' })).toHaveCount(0);
   await audit(app, 'spelling-review');
@@ -41,7 +42,7 @@ test('spelling focus, disposable input, saved context, direct grade, filter and 
   await field.fill(marker);
   await app.getByRole('button', { name: /افتكرتها بسهولة/ }).click();
   await expect(app.getByRole('heading', { name: 'ملخص الجلسة' })).toBeVisible();
-  await app.getByRole('button', { name: 'التراجع عن آخر تقييم' }).click();
+  await app.getByRole('button', { name: 'التراجع عن آخر إجراء' }).click();
   await expect(field).toHaveValue('English\n');
   await expect(field).toBeFocused();
   expect(

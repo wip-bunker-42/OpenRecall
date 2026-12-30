@@ -33,7 +33,7 @@ export function DeckPage({
   const [deck, setDeck] = useState<DeckDetail | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [editor, setEditor] = useState<{ card: CardDetail | null } | null>(null);
-  const [importing, setImporting] = useState(false);
+  const [importing, setImporting] = useState<'file' | 'paste' | null>(null);
   const [deleting, setDeleting] = useState<CardDetail | null>(null);
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -121,8 +121,11 @@ export function DeckPage({
           >
             إنشاء بطاقة
           </button>
-          <button disabled={policyDirty} onClick={() => setImporting(true)}>
+          <button disabled={policyDirty} onClick={() => setImporting('file')}>
             استيراد بطاقات JSON
+          </button>
+          <button disabled={policyDirty} onClick={() => setImporting('paste')}>
+            لصق بطاقات JSON
           </button>
         </div>
       )}
@@ -245,12 +248,13 @@ export function DeckPage({
       )}
       {importing && (
         <ImportDialog
+          pickOnOpen={importing === 'file'}
           deckId={deckId}
           api={api}
           native={native}
-          onCancel={() => setImporting(false)}
+          onCancel={() => setImporting(null)}
           onComplete={(report) => {
-            setImporting(false);
+            setImporting(null);
             setMessage(
               `استُوردت ${number(report.insertedCards)} بطاقة و${number(report.insertedForms)} صيغة. استُبعدت ${number(report.excludedCards)} بطاقة و${number(report.excludedForms)} صيغة.`,
             );

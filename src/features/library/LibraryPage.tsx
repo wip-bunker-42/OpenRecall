@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import type { Api } from '../../shared/api';
+import type { Api, NativeApi } from '../../shared/api';
+import { ImportDialog } from '../import/ImportDialog';
 import type { DeckDetail } from '../../shared/generated/DeckDetail';
 import type { Bootstrap } from '../../shared/generated/Bootstrap';
 import type { Navigate } from '../../app/navigation';
@@ -12,17 +13,20 @@ import { SpellingSetup } from '../spelling/SpellingSetup';
 import { LibraryStatistics } from '../statistics/LibraryStatistics';
 type Editing = { action: 'create' } | { action: 'rename' | 'delete'; deck: DeckDetail };
 export function LibraryPage({
+  native,
   bootstrap,
   api,
   navigate,
   refresh,
 }: {
+  native: NativeApi;
   bootstrap: Bootstrap;
   api: Api;
   navigate: Navigate;
   refresh: () => Promise<void>;
 }) {
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [importing, setImporting] = useState<DeckDetail|null>(null);
   const [name, setName] = useState('');
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -167,6 +171,12 @@ export function LibraryPage({
                 >
                   بدء المراجعة
                 </button>
+                {d.kind === 'standard' && (
+                  <button disabled={busy} aria-label={`استيراد بطاقات إلى ${d.name}`}
+                    onClick={() => {setMessage('');setError(null);setImporting(d);}}>
+                    استيراد بطاقات
+                  </button>
+                )}
                 <button
                   onClick={() => edit({ action: 'rename', deck: d })}
                   aria-label={`إعادة تسمية ${d.name}`}
@@ -185,6 +195,18 @@ export function LibraryPage({
           ))}
         </ul>
       )}
+      {importing && <ImportDialog
+        pickOnOpen
+        deckId={importing.id}
+        api={api}
+        native={native}
+        onCancel={() => setImporting(null)}
+        onComplete={report => {
+          setImporting(null);
+          setMessage(`استُوردت ${number(report.insertedCards)} بطاقة إلى ${importing.name}.`);
+          void refresh().catch(setError);
+        }}
+      />}
       {editing && (
         <Dialog
           title={

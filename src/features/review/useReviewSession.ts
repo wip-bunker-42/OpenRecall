@@ -2,13 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Api } from '../../shared/api';
 import type { ReviewView } from '../../shared/generated/ReviewView';
 import type { RateInput } from '../../shared/generated/RateInput';
+import type { DeleteReviewCardInput } from '../../shared/generated/DeleteReviewCardInput';
 import type { Rating } from '../../shared/generated/Rating';
 import type { ReviewFilter } from '../../shared/generated/ReviewFilter';
 import type { ChoiceSubmission } from '../../shared/generated/ChoiceSubmission';
 import type { ConfirmChoicesInput } from '../../shared/generated/ConfirmChoicesInput';
 
 type ReviewAction =
-  { kind: 'rateCard'; input: RateInput } | { kind: 'confirmChoices'; input: ConfirmChoicesInput };
+  | {kind:'deleteReviewCard';input:DeleteReviewCardInput}
+  | { kind: 'rateCard'; input: RateInput } | { kind: 'confirmChoices'; input: ConfirmChoicesInput };
 
 export function useReviewSession(api: Api, sessionId: string) {
   const [view, setView] = useState<ReviewView | null>(null);
@@ -151,18 +153,17 @@ export function useReviewSession(api: Api, sessionId: string) {
       async () => {
         if (!pending.current) {
           const latest = current.current;
-          if (
-            latest?.state !== 'question' ||
-            latest.payload.presentationId !== action.input.presentationId ||
-            latest.payload.cardRevision !== action.input.expectedCardRevision
-          )
+          const displayId = action.kind === 'deleteReviewCard' ? action.input.displayId : action.input.presentationId;
+          if ((latest?.state !== 'question' && latest?.state !== 'choiceFeedback') ||
+            (latest.state === 'question' ? latest.payload.presentationId : latest.payload.feedbackId) !== displayId ||
+            latest.payload.cardRevision !== action.input.expectedCardRevision)
             throw { code: 'conflict' };
           pending.current = action;
           setPendingAction(action.kind);
         }
         if (pending.current !== action) throw { code: 'conflict' };
         const response =
-          action.kind === 'rateCard'
+          action.kind === 'deleteReviewCard' ? await api.call('deleteReviewCard',action.input) : action.kind === 'rateCard'
             ? await api.call('rateCard', action.input)
             : await api.call('confirmChoices', action.input);
         pending.current = null;
@@ -170,8 +171,18 @@ export function useReviewSession(api: Api, sessionId: string) {
         return response;
       },
       true,
-      action.kind === 'rateCard' ? 'حُفظ التقييم.' : '',
+      action.kind === 'deleteReviewCard' ? 'حُذفت البطاقة. يمكنك التراجع.' : action.kind === 'rateCard' ? 'حُفظ التقييم.' : '',
     );
+  const deleteCard = () => {
+    if ((view?.state === 'question' || view?.state === 'choiceFeedback') && !pending.current)
+      return sendAction({kind:'deleteReviewCard',input:{
+        sessionId,
+        displayId:view.state==='question'?view.payload.presentationId:view.payload.feedbackId,
+        expectedCardRevision:view.payload.cardRevision,
+        actionId:crypto.randomUUID()
+      }});
+    return Promise.resolve();
+  };
   const identity = (frame: Extract<ReviewView, { state: 'question' }>['payload']) => ({
     sessionId,
     presentationId: frame.presentationId,
@@ -220,7 +231,7 @@ export function useReviewSession(api: Api, sessionId: string) {
     run(
       () => api.call('undoReview', { sessionId }),
       true,
-      'تم التراجع عن آخر تقييم واستعادة البطاقة.',
+      'تم التراجع عن آخر إجراء.',
     );
   const setFilter = (filter: ReviewFilter) =>
     run(() => api.call('setReviewFilter', { sessionId, filter }));
@@ -234,6 +245,7 @@ export function useReviewSession(api: Api, sessionId: string) {
     pendingAction,
     message,
     reveal,
+    deleteCard,
     rate,
     confirmChoices,
     continueFeedback,

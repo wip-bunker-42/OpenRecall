@@ -93,7 +93,7 @@ it('resets selection to the fresh preview after a conflict', async () => {
   );
   await user.click(screen.getByLabelText('محتوى JSON'));
   await user.paste('[]');
-  await user.click(screen.getByRole('button', { name: 'فحص JSON' }));
+  await user.click(screen.getByRole('button', { name: 'استيراد', exact: true }));
   await user.click(screen.getByRole('button', { name: 'استيراد البطاقات المحددة' }));
   await user.click(screen.getByRole('button', { name: 'تحديث المعاينة وإعادة تحديد البطاقات' }));
   expect(screen.getByLabelText('استيراد البطاقة ١')).not.toBeChecked();
@@ -167,7 +167,7 @@ it('previews without writes and requires explicit exclusion of invalid and dupli
   );
   await user.click(screen.getByLabelText('محتوى JSON'));
   await user.paste('[]');
-  await user.click(screen.getByRole('button', { name: 'فحص JSON' }));
+  await user.click(screen.getByRole('button', { name: 'استيراد', exact: true }));
   expect(screen.getByLabelText('استيراد البطاقة ١')).toBeChecked();
   expect(screen.getByLabelText('استيراد البطاقة ٢')).toBeDisabled();
   for (const text of screen.getAllByText('سؤال عربي English'))

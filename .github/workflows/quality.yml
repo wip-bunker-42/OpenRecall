@@ -27,15 +27,17 @@ jobs:
       - if: always()
         run: |
           git add src/shared/generated
-          git diff HEAD > ../changes.patch
+          git diff HEAD > changes.patch
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: review-changes
-          path: ../changes.patch
-      - run: pnpm exec vitest run src/features/import/ImportPreview.test.tsx src/features/spelling/SpellingQuestion.test.tsx src/features/review/ReviewPage.test.tsx
+          path: changes.patch
+      - run: pnpm test
         if: always()
-      - run: cargo test --locked -p openrecall-core --no-fail-fast --test review_actions --test spelling_collection
+      - run: cargo test --locked -p openrecall-core --no-fail-fast
+        if: always()
+      - run: pnpm typecheck && pnpm lint && pnpm exec playwright install --with-deps chromium && pnpm test:e2e
         if: always()
   quality:
     name: quality

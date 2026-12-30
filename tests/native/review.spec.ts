@@ -43,7 +43,7 @@ describe('native restart and live review', () => {
     await $('.rating-easy').click();
     await heading('ملخص الجلسة');
     await audit('native-summary');
-    await click('التراجع عن آخر تقييم');
+    await click('التراجع عن آخر إجراء');
     await expect($('.question-text')).toHaveText(rotated);
     await expect($('h2=الإجابة')).toBeFocused();
     await $('.rating-easy').click();

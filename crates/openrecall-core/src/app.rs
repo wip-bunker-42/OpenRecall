@@ -186,7 +186,7 @@ impl App {
             }
             Request::CommitImport(input) => Ok(Response::CommitImport(self.commit_import(input)?)),
             Request::RateCard(input) => Ok(Response::RateCard(self.rate_card(input)?)),
-            Request::DeleteReviewCard(_) => Err(crate::AppError::new("undoUnavailable")),
+            Request::DeleteReviewCard(input) => Ok(Response::DeleteReviewCard(self.delete_review_card(input)?)),
             Request::ConfirmChoices(input) => {
                 Ok(Response::ConfirmChoices(self.confirm_choices(input)?))
             }

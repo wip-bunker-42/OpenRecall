@@ -345,8 +345,7 @@ pub(crate) fn validate(d: &BackupData) -> AppResult<()> {
                     && input.session_id == a.session_id
                     && serde_json::to_string(&input)? == a.signature
                     && uuid::Uuid::parse_str(&input.presentation_id).is_ok()
-                    && !input.expected_card_revision.is_empty()
-                    && (outcome != ChoiceOutcome::Correct || a.status == "applied"),
+                    && !input.expected_card_revision.is_empty(),
             )?;
             match input.submission {
                 ChoiceSubmission::Unknown => check(outcome == ChoiceOutcome::Unknown)?,
@@ -358,7 +357,7 @@ pub(crate) fn validate(d: &BackupData) -> AppResult<()> {
                             && choice_ids.windows(2).all(|pair| pair[0] < pair[1]),
                     )?;
                     ids(choice_ids.iter().map(String::as_str))?;
-                    if outcome == ChoiceOutcome::Correct {
+                    if outcome == ChoiceOutcome::Correct && a.status == "applied" {
                         receipts.insert((input.session_id, input.presentation_id, choice_ids));
                     }
                 }

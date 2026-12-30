@@ -159,6 +159,7 @@ export function App({ api, native }: { api: Api; native: NativeApi }) {
               </>
             ) : route.page === 'library' ? (
               <LibraryPage
+                native={native}
                 bootstrap={bootstrap}
                 api={api}
                 navigate={requestNavigation}

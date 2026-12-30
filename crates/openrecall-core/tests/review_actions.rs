@@ -71,3 +71,32 @@ fn undo_tracks_reveal_filter_and_manual_end() {
     f.call("endSession",session.clone());
     assert_eq!(f.call("undoReview",session)["payload"]["presentationId"],frame["presentationId"]);
 }
+
+#[test]
+fn deleting_a_due_card_restores_prior_sessions_memory_and_history_atomically(){
+    let mut f=Fixture::new();
+    let d=f.deck("due");
+    let id=f.card(&d,"q","a");
+    let first=f.call("startSession",json!({"deckId":d}))["payload"].clone();
+    f.call("revealAnswer",json!({"sessionId":first["sessionId"]}));
+    f.call("rateCard",json!({"sessionId":first["sessionId"],"presentationId":first["presentationId"],"expectedCardRevision":first["cardRevision"],"actionId":uuid::Uuid::new_v4().to_string(),"rating":"again"}));
+    f.advance(61);
+    let frame=f.call("startSession",json!({"deckId":d}))["payload"].clone();
+    let before=spelling::snapshot(&mut f);
+    let input=deletion(&frame);
+    let db=rusqlite::Connection::open(f.dir.path().join("test.sqlite3")).unwrap();
+    db.execute_batch("CREATE TRIGGER reject_step BEFORE INSERT ON review_steps BEGIN SELECT RAISE(ABORT,'injected'); END").unwrap();
+    assert!(f.app.execute_json(json!({"kind":"deleteReviewCard","payload":input})).is_err());
+    assert_eq!(spelling::snapshot(&mut f)["reviews"],before["reviews"]);
+    db.execute_batch("DROP TRIGGER reject_step").unwrap();
+    f.call("deleteReviewCard",input);
+    let deleted=spelling::snapshot(&mut f);
+    assert_eq!(deleted["reviews"],json!([]));
+    assert_eq!(deleted["cards"],json!([]));
+    f.call("undoReview",json!({"sessionId":frame["sessionId"]}));
+    let after=spelling::snapshot(&mut f);
+    assert_eq!(after["reviews"],before["reviews"]);
+    let restored=f.call("getCard",json!({"cardId":id}));
+    for key in ["memory","reviewCount","dueAt","bag","forms"] {assert_eq!(restored[key],frame["card"][key]);}
+    assert_eq!(f.call("readSession",json!({"sessionId":first["sessionId"]}))["payload"]["attempts"],1);
+}

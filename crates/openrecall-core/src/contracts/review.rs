@@ -27,7 +27,7 @@ pub struct RateInput {
     pub expected_card_revision: String,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DeleteReviewCardInput {
     pub session_id: String,

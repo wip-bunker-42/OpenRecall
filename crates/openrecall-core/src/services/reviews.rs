@@ -382,6 +382,9 @@ impl App {
     }
     pub(crate) fn undo_review(&mut self, session_id: String) -> AppResult<ReviewView> {
         let current: Session = self.store.get("sessions", &session_id)?;
+        if let Some(view) = self.undo_step(&current)? {
+            return Ok(view);
+        }
         let undo_id = current
             .undo_id
             .ok_or_else(|| AppError::new("undoUnavailable"))?;
@@ -426,6 +429,7 @@ impl App {
         self.checkpoint(&mut s);
         s.is_active = false;
         if s.choice_feedback.is_none() {
+            self.clear_review_steps(&session_id)?;
             s.undo_id = None;
             self.store.conn.execute(
                 "DELETE FROM undo_records WHERE session_id=?1",

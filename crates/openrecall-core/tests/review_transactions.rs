@@ -190,6 +190,9 @@ fn due_learning_card_joins_queue_and_undo_restores_prior_filter_and_next_bag() {
     assert_eq!(next["payload"]["card"]["id"], a["id"]);
     assert_ne!(next["payload"]["form"]["id"], aform);
     f.call("setReviewFilter", json!({"sessionId":sid,"filter":"new"}));
+    let before_filter=f.call("undoReview",json!({"sessionId":sid}));
+    assert_eq!(before_filter["payload"]["card"]["id"],a["id"]);
+    assert_eq!(before_filter["payload"]["filter"], "all");
     let undo = f.call("undoReview", json!({"sessionId":sid}));
     assert_eq!(undo["payload"]["filter"], "all");
     assert_eq!(undo["payload"]["card"]["id"], b);

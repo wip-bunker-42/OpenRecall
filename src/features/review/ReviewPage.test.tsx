@@ -287,7 +287,7 @@ it('reveals label-only headings with correct focus, accessible intervals, summar
   expect(await screen.findByRole('heading', { level: 1, name: 'ملخص الجلسة' })).toHaveFocus();
   expect(screen.getByText(/موعد المراجعة الجديد/)).toBeVisible();
   await user.keyboard('{Shift>}{Tab}{/Shift}');
-  expect(screen.getByRole('button', { name: 'التراجع عن آخر تقييم' })).toHaveFocus();
+  expect(screen.getByRole('button', { name: 'التراجع عن آخر إجراء' })).toHaveFocus();
   await user.keyboard('{Control>}z{/Control}');
   expect(await screen.findByRole('heading', { level: 2, name: 'الإجابة' })).toHaveFocus();
   expect(calls.filter((r) => r.kind === 'rateCard')).toHaveLength(1);

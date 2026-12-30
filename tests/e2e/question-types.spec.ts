@@ -9,9 +9,9 @@ test('authors and reviews an essay, then previews choice import', async ({ app }
   await expect(app.getByLabel('الإجابة، الصيغة ١')).toHaveCount(0);
   await audit(app, 'essay-editor');
   await app.getByRole('button', { name: 'حفظ البطاقة' }).click();
-  await app.getByRole('button', { name: 'استيراد بطاقات JSON' }).click();
+  await app.getByRole('button', { name: 'لصق بطاقات JSON' }).click();
   await app.getByLabel('محتوى JSON').fill('[{"questionType":"multipleChoice"}]');
-  await app.getByRole('button', { name: 'فحص JSON' }).click();
+  await app.getByRole('button', { name: 'استيراد', exact: true }).click();
   await app.getByText('عرض الإجابة والملاحظات', { exact: true }).click();
   await expect(app.getByText('إجابة صحيحة', { exact: true })).toBeVisible();
   await audit(app, 'typed-import');
@@ -44,7 +44,7 @@ test('uses native checkbox interaction and presents separate wrong and correct r
   await expect(app.getByRole('heading', { name: 'النتيجة', level: 2 })).toBeFocused();
   await expect(app.getByRole('group', { name: 'تقييم التذكر' })).toHaveCount(0);
   await audit(app, 'wrong-feedback');
-  await app.getByRole('button', { name: 'التراجع عن آخر تقييم' }).click();
+  await app.getByRole('button', { name: 'التراجع عن آخر إجراء' }).click();
   await app.getByRole('checkbox', { name: 'Cairo' }).check();
   await check.click();
   await expect(app.getByRole('heading', { name: 'النتيجة', level: 2 })).toBeFocused();

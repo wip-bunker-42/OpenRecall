@@ -31,10 +31,6 @@ async function selectSource(selector: string, id: string) {
 async function importCards(cards: unknown) {
   writeFileSync(resolve(root, 'cards.json'), JSON.stringify(cards));
   await click('استيراد بطاقات JSON');
-  await click('اختيار ملف JSON');
-  await click('فحص JSON');
-  await expect($('h3=معاينة البطاقات')).toBeDisplayed();
-  await click('استيراد البطاقات المحددة');
   await expect($('dialog')).not.toExist();
 }
 async function restore(path: string) {
@@ -87,9 +83,9 @@ describe('native spelling privacy, portability and process restart', () => {
       expect(
         await browser.execute(() => {
           const t = document.querySelector('textarea')!;
-          return [t.selectionStart, t.selectionEnd];
+          return [t.selectionStart, t.selectionEnd - t.value.trimEnd().length, t.getAttribute('aria-describedby')];
         }),
-      ).toEqual([0, 0]);
+      ).toEqual([0, 0, null]);
       const frame = await command('readSession', { sessionId: saved.sessionId });
       if (frame.state !== 'question') throw new Error('Saved question did not resume');
       expect(frame.payload.presentationId).toBe(saved.presentationId);
@@ -159,9 +155,9 @@ describe('native spelling privacy, portability and process restart', () => {
       expect(
         await browser.execute(() => {
           const t = document.querySelector('textarea')!;
-          return [t.selectionStart, t.selectionEnd];
+          return [t.selectionStart, t.selectionEnd - t.value.trimEnd().length, t.getAttribute('aria-describedby')];
         }),
-      ).toEqual([0, 0]);
+      ).toEqual([0, 0, null]);
       await expect($('.rating-easy')).not.toHaveAttribute('aria-describedby');
       await audit('native-spelling-initial');
       await $('textarea').setValue(marker);
@@ -212,7 +208,7 @@ describe('native spelling privacy, portability and process restart', () => {
       for (let i = 0; i < 10 && !(await $('h1=ملخص الجلسة').isExisting()); i++) await gradeEasy();
       await heading('ملخص الجلسة');
       expect((await command('getLibraryStatistics', {})).spellingCompletedToday).toBe(6);
-      await click('التراجع عن آخر تقييم');
+      await click('التراجع عن آخر إجراء');
       const undone = await $('.spelling-word').getText();
       await expect($('textarea')).toHaveValue(`${undone}\n`, { trim: false });
       await expect($('textarea')).toBeFocused();
@@ -241,7 +237,7 @@ describe('native spelling privacy, portability and process restart', () => {
       await expect($(`button=${legacy.data.decks[0].name}`)).toBeDisplayed();
       await audit('native-genuine-legacy-restored');
       await click(`استكمال مراجعة ${legacy.data.decks[0].name}`);
-      await click('التراجع عن آخر تقييم');
+      await click('التراجع عن آخر إجراء');
       await expect($('h2=الإجابة')).toBeDisplayed();
       await audit('native-genuine-legacy-undo');
       await click('إنهاء الجلسة');

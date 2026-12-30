@@ -57,6 +57,8 @@ it('shows a manually readable whole word, focused prefilled field and direct int
     ['autocapitalize', 'off'],
   ])
     expect(field).toHaveAttribute(key, value);
+  expect(screen.getByText('طريقة التدريب').closest('details')).not.toHaveAttribute('open');
+  await user.click(screen.getByText('طريقة التدريب'));
   expect(screen.getByText(/تختفي الكتابة بمجرد مغادرة البطاقة/)).toBeVisible();
   expect(screen.queryByRole('button', { name: 'عرض الإجابة' })).not.toBeInTheDocument();
   expect(screen.getByText('عرض البطاقة الأصلية').closest('details')).not.toHaveAttribute('open');
@@ -142,7 +144,7 @@ it.each(['advance', 'summary'])(
       );
       expect(screen.getByRole('textbox', { name: 'مساحة الكتابة' })).toHaveValue('English\n');
     }
-    await user.click(screen.getByRole('button', { name: 'التراجع عن آخر تقييم' }));
+    await user.click(screen.getByRole('button', { name: 'التراجع عن آخر إجراء' }));
     expect(await screen.findByRole('textbox', { name: 'مساحة الكتابة' })).toHaveValue('English\n');
     expect(JSON.stringify(calls)).not.toContain(marker);
   },

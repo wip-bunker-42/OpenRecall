@@ -2,7 +2,7 @@ use crate::{AppError, AppResult, domain::settings::Settings};
 mod backup;
 use rusqlite::Connection;
 use std::{path::Path, time::Duration};
-pub(crate) const SCHEMA_VERSION: u32 = 10;
+pub(crate) const SCHEMA_VERSION: u32 = 11;
 pub(crate) struct Store {
     pub conn: Connection,
 }
@@ -41,6 +41,9 @@ impl Store {
             }
             if version < 9 {
                 tx.execute_batch(include_str!("migrations/009_spelling.sql"))?;
+            }
+            if version < 11 {
+                tx.execute_batch(include_str!("migrations/011_review_steps.sql"))?;
             }
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
             tx.commit()?;

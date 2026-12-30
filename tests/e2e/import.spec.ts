@@ -3,10 +3,10 @@ test('import preview exposes invalid and duplicate forms and requires their excl
   app,
 }) => {
   await deck(app);
-  await app.getByRole('button', { name: 'استيراد بطاقات JSON' }).click();
+  await app.getByRole('button', { name: 'لصق بطاقات JSON' }).click();
   await audit(app, 'import-input');
   await app.locator('dialog textarea').fill('[]');
-  await app.getByRole('button', { name: 'فحص JSON' }).click();
+  await app.getByRole('button', { name: 'استيراد', exact: true }).click();
   await expect(app.getByRole('heading', { name: 'معاينة البطاقات' })).toBeFocused();
   await audit(app, 'import-invalid-duplicate');
   const commit = app.getByRole('button', { name: 'استيراد البطاقات المحددة' });

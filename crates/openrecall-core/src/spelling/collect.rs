@@ -1,5 +1,5 @@
 use super::{
-    extract::{EXTRACTION_POLICY_VERSION, extract_words},
+    extract::{EXTRACTION_POLICY_VERSION, collectible_words},
     storage,
 };
 use crate::{
@@ -106,7 +106,7 @@ impl App {
             let mut seen = HashSet::new();
             let terms = eligible_texts(form)
                 .into_iter()
-                .flat_map(extract_words)
+                .flat_map(collectible_words)
                 .filter(|word| seen.insert(word.canonical.clone()))
                 .collect::<Vec<_>>();
             let mut snapshot: Option<SourceSnapshot> = None;
