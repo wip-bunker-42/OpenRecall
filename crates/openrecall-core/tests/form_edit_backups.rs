@@ -42,10 +42,7 @@ fn removed_forms_do_not_block_export_or_restore_safety_exports_after_leaving_rev
         let session = &view["payload"]["sessionId"];
         let removed = &view["payload"]["form"]["id"];
         if parked {
-            f.call(
-                "setReviewFilter",
-                json!({"sessionId":session,"filter":"previouslyReviewed"}),
-            );
+            f.park_legacy(session, "previouslyReviewed");
         }
         f.call("closeSession", json!({"sessionId":session}));
         let original = f.dir.path().join("original.json");
@@ -80,23 +77,17 @@ fn editing_a_card_parked_in_an_undo_before_image_invalidates_that_undo_without_l
     let reviewed = f.card(&deck, "reviewed", "answer");
     let initial = f.call("startSession", json!({"deckId":deck}));
     rate(&mut f, &initial["payload"]["sessionId"], "again");
-    f.advance(61);
     let card = two_forms(&mut f, &deck);
     let start = f.call("startSession", json!({"deckId":deck}));
     let session = &start["payload"]["sessionId"];
-    assert_eq!(start["payload"]["card"]["id"], reviewed);
-    let new = f.call(
-        "setReviewFilter",
-        json!({"sessionId":session,"filter":"new"}),
-    );
-    assert_eq!(new["payload"]["card"]["id"], card["id"]);
-    let removed = new["payload"]["form"]["id"].clone();
-    f.call(
-        "setReviewFilter",
-        json!({"sessionId":session,"filter":"previouslyReviewed"}),
-    );
+    assert_eq!(start["payload"]["card"]["id"], card["id"]);
+    let removed = start["payload"]["form"]["id"].clone();
+    f.park_legacy(session, "previouslyReviewed");
+    f.advance(61);
+    let due = f.call("resumeSession", json!({"sessionId":session}));
+    assert_eq!(due["payload"]["card"]["id"], reviewed);
     let finished = rate(&mut f, session, "easy");
-    assert_eq!(finished["state"], "summary");
+    assert_eq!(finished["payload"]["card"]["id"], card["id"]);
     assert_eq!(finished["payload"]["canUndo"], true);
     let before = f.dir.path().join("before-edit.json");
     f.app.export_snapshot(&before).unwrap();
@@ -112,7 +103,7 @@ fn editing_a_card_parked_in_an_undo_before_image_invalidates_that_undo_without_l
     assert_eq!(undo.unwrap_err().code, "undoUnavailable");
     assert_eq!(f.call("getCard", json!({"cardId":reviewed})), learning);
     assert_eq!(
-        f.call("readSession", json!({"sessionId":session}))["payload"]["attempts"],
+        f.call("readSession", json!({"sessionId":session}))["payload"]["progress"]["completed"],
         1
     );
     let edited = f.dir.path().join("after-edit.json");

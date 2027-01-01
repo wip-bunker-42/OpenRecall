@@ -383,21 +383,6 @@ section {
   gap: 0.7rem;
   margin-block-end: 1.4rem;
 }
-.review-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  padding: 0.5rem 1rem;
-}
-.review-filters label {
-  margin: 0.2rem 0;
-}
-.review-filters input {
-  display: inline-block;
-  width: 1rem;
-  height: 1rem;
-  margin-inline-end: 0.5rem;
-}
 .review-progress {
   margin-block: 0.7rem 0.2rem;
   color: var(--muted);
@@ -482,12 +467,10 @@ kbd {
 .statistics-list dt {
   color: var(--muted);
 }
-.filter-help,
 .shortcuts-help {
   font-size: 0.85rem;
   color: var(--muted);
 }
-.filter-help summary,
 .shortcuts-help summary {
   font-size: inherit;
   font-weight: 400;

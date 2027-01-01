@@ -35,6 +35,7 @@ export function createTauriApi(): Api {
   return createApi((request) => invoke('execute', { request }));
 }
 export interface NativeApi {
+  copyStatistics(): Promise<void>;
   copyQuestion(input: CopyQuestionInput): Promise<void>;
   getUpdateStatus(): Promise<UpdateStatus>;
   onUpdateStatus(listener: (status: UpdateStatus) => void): Promise<() => void>;
@@ -54,6 +55,7 @@ export interface NativeApi {
 }
 export function createNativeApi(): NativeApi {
   return {
+    copyStatistics: () => invoke('copy_statistics'),
     copyQuestion: (input) => invoke('copy_question', { input }),
     getUpdateStatus: () => invoke('get_update_status'),
     onUpdateStatus: (listener) =>

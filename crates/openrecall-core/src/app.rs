@@ -213,9 +213,6 @@ impl App {
             Request::ResumeSession { session_id } => {
                 Ok(Response::ResumeSession(self.read_session(session_id)?))
             }
-            Request::SetReviewFilter { session_id, filter } => Ok(Response::SetReviewFilter(
-                self.set_filter(session_id, filter)?,
-            )),
             Request::RevealAnswer { session_id } => {
                 Ok(Response::RevealAnswer(self.reveal_answer(session_id)?))
             }

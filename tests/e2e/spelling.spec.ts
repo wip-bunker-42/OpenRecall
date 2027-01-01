@@ -9,7 +9,7 @@ async function create(app: import('@playwright/test').Page) {
     app.getByRole('heading', { level: 1, name: 'مجموعة التدرب على الكتابة' }),
   ).toBeVisible();
 }
-test('spelling focus, disposable input, saved context, direct grade, filter and undo accessibility', async ({
+test('spelling focus, disposable input, saved context, direct grade, order and undo accessibility', async ({
   app,
 }) => {
   await create(app);
@@ -32,14 +32,9 @@ test('spelling focus, disposable input, saved context, direct grade, filter and 
   await expect(app.getByText('معنى محفوظ', { exact: true })).toBeVisible();
   await expect(field).toHaveValue(marker);
   await audit(app, 'spelling-context');
-  await app.getByLabel('البطاقات الجديدة فقط').check();
+  await expect(app.getByRole('radio')).toHaveCount(0);
+  await expect(app.locator('.rating-grid button').first()).toContainText('نسيت');
   await expect(field).toHaveValue(marker);
-  await app.getByLabel('بطاقات سبق تقييمها').check();
-  await expect(field).toHaveCount(0);
-  await audit(app, 'spelling-parked');
-  await app.getByLabel('كل البطاقات المستحقة').check();
-  await expect(field).toHaveValue('English\n');
-  await field.fill(marker);
   await app.getByRole('button', { name: /افتكرتها بسهولة/ }).click();
   await expect(app.getByRole('heading', { name: 'ملخص الجلسة' })).toBeVisible();
   await app.getByRole('button', { name: 'التراجع عن آخر إجراء' }).click();

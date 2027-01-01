@@ -166,6 +166,7 @@ describe('native spelling privacy, portability and process restart', () => {
           ];
         }),
       ).toEqual([0, 0, null]);
+      await expect($('.rating-grid button')).toHaveAttribute('class', 'rating rating-again');
       await expect($('.rating-easy')).not.toHaveAttribute('aria-describedby');
       await audit('native-spelling-initial');
       await $('textarea').setValue(marker);

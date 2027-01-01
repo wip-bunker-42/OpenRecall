@@ -85,6 +85,9 @@ fn statistics_count_logical_cards_and_surviving_reviews() {
     assert_eq!(s["cards"], 1);
     assert_eq!(s["forms"], 3);
     assert_eq!(s["allTime"]["attempts"], 4);
+    let text = f.app.statistics_copy_text().unwrap();
+    assert!(text.contains("كل الوقت — محاولات 4، بطاقات مختلفة 1، نسبة التذكر 75.0%"));
+    assert!(text.contains("نسيت 1، بصعوبة 1، بشكل طبيعي 1، بسهولة 1"));
     assert_eq!(s["allTime"]["uniqueCards"], 1);
     assert_eq!(s["allTime"]["ratingCounts"], json!([1, 1, 1, 1]));
     assert_eq!(s["allTime"]["activeMs"], 20000);
@@ -159,4 +162,19 @@ fn forecasts_respect_cairo_fall_back_and_configured_rollover_without_changing_du
     assert_eq!(after["nextDueAt"], s["nextDueAt"]);
     assert_eq!(after["forecast7Days"][0]["date"], "2026-10-30");
     assert_eq!(after["dueLaterToday"], 2);
+}
+
+#[test]
+fn statistics_copy_includes_decks_without_exposing_content_or_inventing_rates() {
+    let mut f = Fixture::new();
+    assert!(f.app.statistics_copy_text().unwrap().contains("المجموعات 0"));
+    let d = f.deck("دراسة");
+    f.card(&d,"PRIVATE_FRONT","PRIVATE_ANSWER");
+    f.call("createSpellingDeck",json!({"sourceDeckId":d}));
+    let text = f.app.statistics_copy_text().unwrap();
+    assert!(text.contains("المجموعة — دراسة"));
+    assert!(text.contains("مجموعة التدرب على الكتابة"));
+    assert!(text.contains("نسبة التذكر غير متاح"));
+    assert!(!text.contains("PRIVATE"));
+    assert!(!text.contains(&d));
 }

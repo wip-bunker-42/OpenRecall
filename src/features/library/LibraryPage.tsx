@@ -31,6 +31,20 @@ export function LibraryPage({
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [copying, setCopying] = useState(false);
+  async function copyStatistics() {
+    if (copying) return;
+    setCopying(true);
+    setMessage('جارٍ نسخ الإحصائيات…');
+    try {
+      await native.copyStatistics();
+      if (mounted.current) setMessage('نُسخت الإحصائيات إلى الحافظة.');
+    } catch {
+      if (mounted.current) setMessage('تعذر نسخ الإحصائيات إلى الحافظة. حاول مرة أخرى.');
+    } finally {
+      if (mounted.current) setCopying(false);
+    }
+  }
   const [spellingSetup, setSpellingSetup] = useState(false);
   const [statisticsOpen, setStatisticsOpen] = useState(false);
   const spelling = bootstrap.decks.find((d) => d.kind === 'spelling');
@@ -98,6 +112,9 @@ export function LibraryPage({
         </button>
       </div>
       <div className="actions">
+        <button aria-disabled={copying} disabled={busy} onClick={() => void copyStatistics()}>
+          نسخ الإحصائيات
+        </button>
         {spelling ? (
           <button onClick={() => navigate({ page: 'deck', deckId: spelling.id })}>
             فتح مجموعة التدرب على الكتابة

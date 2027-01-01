@@ -106,6 +106,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::execute,
             question_copy::copy_question,
+            commands::copy_statistics,
             commands::get_system_info,
             files::pick_import_file,
             lifecycle::set_edit_state,

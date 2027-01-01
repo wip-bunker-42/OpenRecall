@@ -138,13 +138,12 @@ fn a_failed_write_rolls_back_memory_bag_session_and_action_token() {
     assert_eq!(view["payload"]["answerRevealed"], true);
 }
 #[test]
-fn new_filter_membership_changes_on_rating_and_undo_restores_it() {
+fn summary_counts_all_due_reviews_and_undo_restores_new_card() {
     let mut f = Fixture::new();
     let deck = f.deck("new");
     f.card(&deck, "q", "a");
     let start = f.call("startSession", json!({"deckId":deck}));
     let sid = start["payload"]["sessionId"].clone();
-    f.call("setReviewFilter", json!({"sessionId":sid,"filter":"new"}));
     let reveal = f.call("revealAnswer", json!({"sessionId":sid}));
     let rated = f
         .app
@@ -152,17 +151,17 @@ fn new_filter_membership_changes_on_rating_and_undo_restores_it() {
         .unwrap()["payload"]
         .clone();
     assert_eq!(rated["state"], "summary");
-    assert_eq!(rated["payload"]["filter"], "new");
+    assert_eq!(rated["payload"]["filter"], "all");
     f.advance(61);
     let summary = f.call("readSession", json!({"sessionId":sid}));
     assert_eq!(summary["payload"]["allDueRemaining"], 1);
-    assert_eq!(summary["payload"]["matchingDueRemaining"], 0);
+    assert_eq!(summary["payload"]["matchingDueRemaining"], 1);
     let undo = f.call("undoReview", json!({"sessionId":sid}));
-    assert_eq!(undo["payload"]["filter"], "new");
+    assert_eq!(undo["payload"]["filter"], "all");
     assert_eq!(undo["payload"]["card"]["reviewCount"], 0);
 }
 #[test]
-fn due_learning_card_joins_queue_and_undo_restores_prior_filter_and_next_bag() {
+fn due_learning_card_joins_queue_and_undo_restores_prior_question_and_next_bag() {
     let mut f = Fixture::new();
     let deck = f.deck("queue");
     let a=f.call("createCard",json!({"deckId":deck,"draft":{"forms":[{"front":"A1","back":"a"},{"front":"A2","back":"a"}]}}));
@@ -189,10 +188,6 @@ fn due_learning_card_joins_queue_and_undo_restores_prior_filter_and_next_bag() {
         .clone();
     assert_eq!(next["payload"]["card"]["id"], a["id"]);
     assert_ne!(next["payload"]["form"]["id"], aform);
-    f.call("setReviewFilter", json!({"sessionId":sid,"filter":"new"}));
-    let before_filter = f.call("undoReview", json!({"sessionId":sid}));
-    assert_eq!(before_filter["payload"]["card"]["id"], a["id"]);
-    assert_eq!(before_filter["payload"]["filter"], "all");
     let undo = f.call("undoReview", json!({"sessionId":sid}));
     assert_eq!(undo["payload"]["filter"], "all");
     assert_eq!(undo["payload"]["card"]["id"], b);

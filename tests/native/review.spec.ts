@@ -1,7 +1,9 @@
 import { browser, $, expect, click, heading, audit } from './helpers';
 describe('native restart and live review', () => {
-  it('reopens persisted cards, filters due work, adds an arriving card, rotates its form and undoes the summary', async () => {
+  it('reopens persisted cards, adds an arriving card, rotates its form and undoes the summary', async () => {
     await heading('مجموعاتي');
+    await click('نسخ الإحصائيات');
+    await expect($('p=نُسخت الإحصائيات إلى الحافظة.')).toBeDisplayed();
     await expect($('button=اختبار أصلي')).toBeDisplayed();
     await click('الإعدادات');
     await $('input[name="minIntervalSeconds"]').setValue('10');
@@ -11,7 +13,7 @@ describe('native restart and live review', () => {
     await click('اختبار أصلي');
     await click('بدء المراجعة');
     await heading('السؤال');
-    await expect($('input[value="all"]')).toBeChecked();
+    await expect($('.review-filters')).not.toExist();
     const first = await $('.question-text').getText();
     await click('حذف البطاقة');
     await expect($('.question-text')).not.toHaveText(first);
@@ -20,19 +22,13 @@ describe('native restart and live review', () => {
     await click('عرض الإجابة');
     await expect($('h2=الإجابة')).toBeFocused();
     await expect($('.rating-again')).not.toHaveAttribute('aria-describedby');
+    await expect($('.rating-grid button')).toHaveAttribute('class', 'rating rating-easy');
     await audit('native-revealed');
     await $('.rating-again').click();
     const parked = await $('.question-text').getText();
     expect(parked).not.toEqual(first);
-    await $('input[value="previouslyReviewed"]').click();
-    await heading('لا توجد بطاقات مطابقة الآن');
-    await audit('native-empty-filter');
-    await $('input[value="new"]').click();
-    await heading('السؤال');
-    await expect($('.question-text')).toHaveText(parked);
     await browser.pause(11_000);
     await expect($('.question-text')).toHaveText(parked);
-    await $('input[value="all"]').click();
     await click('عرض الإجابة');
     await $('.rating-easy').click();
     await heading('السؤال');

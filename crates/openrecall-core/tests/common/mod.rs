@@ -79,6 +79,18 @@ impl Fixture {
             .mono
             .fetch_add(seconds.max(0) as u64 * 1000, Ordering::SeqCst);
     }
+    /// Simulate an old installation closing while a filter hid the visible card.
+    pub fn park_legacy(&self, session: &Value, filter: &str) {
+        let c = rusqlite::Connection::open(self.dir.path().join("test.sqlite3")).unwrap();
+        let changed = c.execute(
+            "UPDATE sessions SET payload=json_set(payload,
+             '$.parked',json_array(json_extract(payload,'$.current')),
+             '$.current',NULL,'$.filter',?1,'$.keepEmptyFilter',json('true'))
+             WHERE id=?2",
+            rusqlite::params![filter, session.as_str().unwrap()],
+        ).unwrap();
+        assert_eq!(changed, 1);
+    }
     pub fn reopen(&mut self) {
         self.app = App::open(
             &self.dir.path().join("test.sqlite3"),

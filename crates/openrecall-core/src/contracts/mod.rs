@@ -15,7 +15,6 @@ pub mod training;
 use training::{TrainingEligibility, TrainingJob};
 pub mod review;
 use crate::domain::profile::TrainingConfig;
-use crate::scheduling::queue::ReviewFilter;
 use profiles::{AssignProfileInput, SaveDeckPolicyInput};
 use review::{ConfirmChoicesInput, RateInput, ResumableSession, ReviewView, SessionTiming};
 pub mod library;
@@ -154,10 +153,6 @@ pub enum Request {
     ResumeSession {
         session_id: String,
     },
-    SetReviewFilter {
-        session_id: String,
-        filter: ReviewFilter,
-    },
     RevealAnswer {
         session_id: String,
     },
@@ -253,7 +248,6 @@ pub enum Response {
     StartSession(ReviewView),
     ReadSession(ReviewView),
     ResumeSession(ReviewView),
-    SetReviewFilter(ReviewView),
     RevealAnswer(ReviewView),
     EndSession(ReviewView),
     SetSessionActivity(SessionTiming),

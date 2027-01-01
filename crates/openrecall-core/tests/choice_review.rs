@@ -121,10 +121,6 @@ fn wrong_and_unknown_grade_once_keep_feedback_and_restore_selection_on_undo() {
         assert_eq!(resumed["payload"]["canUndo"], true);
         let retry = f.call("confirmChoices", input.clone());
         assert_eq!(retry["payload"]["feedbackId"], feedback["feedbackId"]);
-        f.call(
-            "setReviewFilter",
-            json!({"sessionId":frame["sessionId"],"filter":"new"}),
-        );
         let arriving = f.card(&deck, "New arrival", "Answer");
         let before = f.call("getCard", json!({"cardId":arriving}));
         let continued = f.call(

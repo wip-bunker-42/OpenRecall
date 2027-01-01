@@ -1,7 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { Api, NativeApi } from '../../shared/api';
 import type { Navigate } from '../../app/navigation';
-import type { ReviewFilter } from '../../shared/generated/ReviewFilter';
 import { useReviewSession } from './useReviewSession';
 import { ReviewQuestion } from './ReviewQuestion';
 import { EssayQuestion } from './EssayQuestion';
@@ -13,11 +12,6 @@ import { ratings } from './RatingButtons';
 import { FormErrors } from '../../components/FormErrors';
 import { StatusRegion } from '../../components/StatusRegion';
 import { dateTime, interval, number } from '../../shared/format';
-const filters: { value: ReviewFilter; label: string }[] = [
-  { value: 'all', label: 'كل البطاقات المستحقة' },
-  { value: 'new', label: 'البطاقات الجديدة فقط' },
-  { value: 'previouslyReviewed', label: 'بطاقات سبق تقييمها' },
-];
 export function ReviewPage({
   sessionId,
   api,
@@ -44,7 +38,6 @@ export function ReviewPage({
   const busy = sessionBusy || externalBusy;
   const latest = useRef(session);
   latest.current = session;
-  const emptyHeading = useRef<HTMLHeadingElement>(null);
   const [drafts, setDrafts] = useState<Record<string, { revision: string; ids: string[] }>>({});
   const frame = view?.state === 'question' ? view.payload : null;
   const displayKey = frame && `${frame.sessionId}:${frame.presentationId}:${frame.cardRevision}`;
@@ -86,9 +79,6 @@ export function ReviewPage({
     onBusyChange?.(sessionBusy);
     return () => onBusyChange?.(false);
   }, [sessionBusy, onBusyChange]);
-  useEffect(() => {
-    if (view?.state === 'emptyFilter') emptyHeading.current?.focus();
-  }, [view?.state]);
   useEffect(() => {
     if (!shortcutsEnabled) return;
     const keydown = (e: KeyboardEvent) => {
@@ -210,30 +200,6 @@ export function ReviewPage({
         <>
           {view.state !== 'summary' && (
             <>
-              <fieldset className="review-filters" disabled={busy || pendingRating}>
-                <legend>بطاقات هذه الجلسة</legend>
-                {filters.map((f) => (
-                  <label key={f.value}>
-                    <input
-                      type="radio"
-                      name={`review-filter-${sessionId}`}
-                      value={f.value}
-                      checked={view.payload.filter === f.value}
-                      onChange={async () => {
-                        if (await session.setFilter(f.value)) setEdit(null);
-                      }}
-                    />
-                    {f.label}
-                  </label>
-                ))}
-              </fieldset>
-              <details className="filter-help">
-                <summary>كيف تعمل الفلاتر؟</summary>
-                <p>
-                  الجديدة هي التي لم تُقيَّم من قبل. بعد أول تقييم، حتى «نسيت»، تنتقل إلى البطاقات التي
-                  سبق تقييمها. تبديل الفلتر يحتفظ بالسؤال وصيغته وإظهار إجابته.
-                </p>
-              </details>
               <p className="review-progress" role="status" aria-live="polite">
                 {view.state === 'question'
                   ? `البطاقة ${number(view.payload.progress.current)} من ${number(view.payload.progress.total)}`
@@ -289,19 +255,6 @@ export function ReviewPage({
               onReveal={() => void session.reveal()}
               onRate={(r) => void session.rate(r)}
             />
-          ) : view.state === 'emptyFilter' ? (
-            <>
-              <h1 tabIndex={-1} ref={emptyHeading}>
-                لا توجد بطاقات مطابقة الآن
-              </h1>
-              <p>
-                اختر فلترًا آخر أو أنهِ الجلسة. تدخل البطاقات التي يحين موعدها تلقائيًا ما دامت الجلسة
-                مفتوحة.
-              </p>
-              {view.payload.nextDueAt && (
-                <p>الاستحقاق القادم لهذا الفلتر: {dateTime(view.payload.nextDueAt, timezone)}</p>
-              )}
-            </>
           ) : view.state === 'choiceFeedback' ? (
             <ChoiceFeedback
               key={`${view.payload.sessionId}:${view.payload.feedbackId}:${view.payload.cardRevision}`}
@@ -320,7 +273,7 @@ export function ReviewPage({
         <details className="shortcuts-help">
           <summary>اختصارات المراجعة</summary>
           <p>
-            مسافة لعرض الإجابة، والأرقام 1 إلى 4 للتقييم، وCtrl+Z للتراجع. تتوقف الاختصارات داخل
+            مسافة لعرض الإجابة، و1 لنسيت، و2 لصعوبة، و3 للتذكر الطبيعي، و4 لسهولة، وCtrl+Z للتراجع. تتوقف الاختصارات داخل
             حقول النص وعلى الأزرار وعند تعطيلها في الإعدادات.
           </p>
         </details>

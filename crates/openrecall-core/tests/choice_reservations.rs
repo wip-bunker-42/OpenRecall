@@ -23,15 +23,9 @@ fn authored_order_survives_polling_filter_parking_and_restart() {
     let session = &initial["sessionId"];
     let read = f.call("readSession", json!({"sessionId":session}));
     assert_eq!(read["payload"]["choices"]["order"], order);
-    f.call(
-        "setReviewFilter",
-        json!({"sessionId":session,"filter":"previouslyReviewed"}),
-    );
+    f.park_legacy(session, "previouslyReviewed");
     f.reopen();
-    let resumed = f.call(
-        "setReviewFilter",
-        json!({"sessionId":session,"filter":"all"}),
-    );
+    let resumed = f.call("resumeSession", json!({"sessionId":session}));
     assert_eq!(
         resumed["payload"]["presentationId"],
         initial["presentationId"]

@@ -33,3 +33,18 @@ pub fn get_system_info(state: tauri::State<'_, AppState>) -> SystemInfo {
         data_directory: state.paths.data.to_string_lossy().into_owned(),
     }
 }
+
+#[tauri::command]
+pub async fn copy_statistics(app: tauri::AppHandle, state: tauri::State<'_, AppState>) -> AppResult<()> {
+    use tauri_plugin_clipboard_manager::ClipboardExt;
+    let core = state.core.clone();
+    let lifecycle = state.lifecycle.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let text = {
+            let core = core.lock().map_err(|_| AppError::new("storageBusy"))?;
+            lifecycle.ensure_available()?;
+            core.statistics_copy_text()?
+        };
+        app.clipboard().write_text(text).map_err(|_| AppError::new("clipboardWrite"))
+    }).await.map_err(|_| AppError::new("nativeWorker"))?
+}

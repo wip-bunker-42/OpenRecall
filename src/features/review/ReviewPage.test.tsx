@@ -102,26 +102,12 @@ it('retries the same choice confirmation and continues wrong feedback without ma
   expect(await screen.findByRole('heading', { name: 'ملخص الجلسة' })).toBeVisible();
 });
 
-it('retains a choice across a focus refresh and filter parking', async () => {
+it('retains a choice across a focus refresh', async () => {
   const user = userEvent.setup();
-  let active = true;
-  const empty = {
-    state: 'emptyFilter' as const,
-    payload: {
-      sessionId: 'session-1',
-      filter: 'previouslyReviewed' as const,
-      canUndo: false,
-      lastReview: null,
-      nextDueAt: null,
-      progress: { current: 0, total: 0, completed: 0 },
-    },
-  };
   const api = fixtureApi((r) => {
     if (r.kind === 'setSessionActivity')
       return { kind: r.kind, payload: { activeMs: 0, questionMs: 0 } };
-    if (r.kind === 'setReviewFilter') active = r.payload.filter === 'all';
-    if (r.kind === 'readSession' || r.kind === 'setReviewFilter')
-      return { kind: r.kind, payload: active ? choiceFixture : empty };
+    if (r.kind === 'readSession') return { kind: r.kind, payload: choiceFixture };
   });
   render(<ReviewPage sessionId="session-1" api={api} navigate={vi.fn()} />);
   const choice = await screen.findByRole('radio', { name: 'Rome' });
@@ -132,10 +118,7 @@ it('retains a choice across a focus refresh and filter parking', async () => {
   });
   expect(choice).toBeChecked();
   expect(choice).toHaveFocus();
-  await user.click(screen.getByRole('radio', { name: 'بطاقات سبق تقييمها' }));
-  await screen.findByRole('heading', { name: 'لا توجد بطاقات مطابقة الآن' });
-  await user.click(screen.getByRole('radio', { name: 'كل البطاقات المستحقة' }));
-  expect(await screen.findByRole('radio', { name: 'Rome' })).toBeChecked();
+  expect(screen.queryByText('بطاقات هذه الجلسة')).not.toBeInTheDocument();
 });
 it('review_uses_custom_h1_with_default_fallback', async () => {
   const user = userEvent.setup();
@@ -214,7 +197,7 @@ it.each(['library', 'deck'])(
       await user.click(await screen.findByRole('button', { name: 'بدء المراجعة' }));
     } else await user.click(await screen.findByRole('button', { name: 'بدء المراجعة، طب' }));
     await screen.findByRole('heading', { name: 'السؤال' });
-    expect(screen.getByLabelText('كل البطاقات المستحقة')).toBeChecked();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'المجموعات' }));
     await screen.findByRole('heading', { name: 'مجموعاتي' });
     expect(calls).toContainEqual({ kind: 'startSession', payload: { deckId: 'deck-1' } });
@@ -256,27 +239,6 @@ function reviewApi(calls: Request[] = []) {
       return { kind: r.kind, payload: revealedFixture };
     if (r.kind === 'rateCard' || r.kind === 'endSession')
       return { kind: r.kind, payload: completedFixture };
-    if (r.kind === 'setReviewFilter')
-      return {
-        kind: r.kind,
-        payload:
-          r.payload.filter === 'previouslyReviewed'
-            ? {
-                state: 'emptyFilter',
-                payload: {
-                  sessionId: 'session-1',
-                  filter: 'previouslyReviewed',
-                  nextDueAt: null,
-                  progress: { current: 0, total: 1, completed: 0 },
-                  canUndo: false,
-                  lastReview: null,
-                },
-              }
-            : {
-                ...revealedFixture,
-                payload: { ...revealedFixture.payload, filter: r.payload.filter },
-              },
-      };
     if (r.kind === 'setSessionActivity')
       return { kind: r.kind, payload: { activeMs: 0, questionMs: 0 } };
   });
@@ -286,7 +248,7 @@ it('reveals label-only headings with correct focus, accessible intervals, summar
   const calls: Request[] = [];
   render(<ReviewPage sessionId="session-1" api={reviewApi(calls)} navigate={vi.fn()} />);
   const question = await screen.findByRole('heading', { level: 1, name: 'السؤال' });
-  expect(question).toHaveFocus();
+  await waitFor(() => expect(question).toHaveFocus());
   expect(screen.queryByText('English')).not.toBeInTheDocument();
   expect(screen.getByText('<h1>مرحبا</h1>')).toHaveAttribute('dir', 'auto');
   await user.click(screen.getByRole('button', { name: 'عرض الإجابة' }));
@@ -309,18 +271,6 @@ it('reveals label-only headings with correct focus, accessible intervals, summar
   await user.keyboard('{Control>}z{/Control}');
   expect(await screen.findByRole('heading', { level: 2, name: 'الإجابة' })).toHaveFocus();
   expect(calls.filter((r) => r.kind === 'rateCard')).toHaveLength(1);
-});
-it('switches empty filters and restores the reserved revealed form at a cycle boundary', async () => {
-  const user = userEvent.setup();
-  render(<ReviewPage sessionId="session-1" api={reviewApi()} navigate={vi.fn()} />);
-  await screen.findByRole('heading', { name: 'السؤال' });
-  expect(screen.getByLabelText('كل البطاقات المستحقة')).toBeChecked();
-  await user.click(screen.getByRole('button', { name: 'عرض الإجابة' }));
-  await user.click(screen.getByLabelText('بطاقات سبق تقييمها'));
-  expect(await screen.findByRole('heading', { name: 'لا توجد بطاقات مطابقة الآن' })).toBeVisible();
-  await user.click(screen.getByLabelText('كل البطاقات المستحقة'));
-  expect(await screen.findByRole('heading', { name: 'الإجابة' })).toBeVisible();
-  expect(screen.getByText('<h1>مرحبا</h1>')).toBeVisible();
 });
 it('suppresses duplicate ratings and retries the same durable action token after an error', async () => {
   const calls: Request[] = [];
@@ -406,13 +356,13 @@ it('reports background refresh failures without stealing keyboard focus', async 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
-    const filter = screen.getByLabelText('كل البطاقات المستحقة');
-    filter.focus();
+    const reveal = screen.getByRole('button', { name: 'عرض الإجابة' });
+    reveal.focus();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(15000);
     });
     expect(screen.getByRole('alert')).toBeVisible();
-    expect(filter).toHaveFocus();
+    expect(reveal).toHaveFocus();
     unmount();
   } finally {
     vi.useRealTimers();

@@ -72,7 +72,7 @@ fn last_spelling_card_can_be_restored_with_origins_and_no_exclusion() {
 }
 
 #[test]
-fn undo_tracks_reveal_filter_and_manual_end() {
+fn undo_tracks_reveal_and_manual_end() {
     let mut f = Fixture::new();
     let d = f.deck("steps");
     f.card(&d, "q", "a");
@@ -82,14 +82,6 @@ fn undo_tracks_reveal_filter_and_manual_end() {
     assert_eq!(
         f.call("undoReview", session.clone())["payload"]["answerRevealed"],
         false
-    );
-    f.call(
-        "setReviewFilter",
-        json!({"sessionId":frame["sessionId"],"filter":"previouslyReviewed"}),
-    );
-    assert_eq!(
-        f.call("undoReview", session.clone())["payload"]["filter"],
-        "all"
     );
     f.call("endSession", session.clone());
     assert_eq!(

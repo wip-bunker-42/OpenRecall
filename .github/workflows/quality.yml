@@ -22,17 +22,18 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: cargo fmt --all && pnpm exec prettier --write src tests
+      - run: sha256sum Cargo.lock
       - run: pnpm contracts
-      - run: git diff -- src tests crates src-tauri > ../format.patch
+      - run: git diff -- src tests crates src-tauri > format.patch
         if: always()
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: changes
-          path: ../format.patch
+          path: format.patch
       - run: pnpm exec vitest run src/features/library/LibraryPage.test.tsx src/features/review/ReviewPage.test.tsx
         if: always()
-      - run: cargo test -p openrecall-core --test review_transactions due_review_overtakes
+      - run: cargo test -p openrecall-core --locked --no-fail-fast
         if: always()
   quality:
     name: quality
