@@ -155,7 +155,7 @@ pub struct SessionSummary {
 pub enum ReviewView {
     Question(Box<ReviewFrame>),
     ChoiceFeedback(Box<ChoiceFeedbackFrame>),
-    Summary(SessionSummary),
+    Summary(Box<SessionSummary>),
 }
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]

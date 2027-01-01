@@ -177,7 +177,7 @@ impl App {
     pub(crate) fn end_session(&mut self, session_id: String) -> AppResult<ReviewView> {
         let mut s: Session = self.store.get("sessions", &session_id)?;
         if s.status != "active" {
-            return Ok(ReviewView::Summary(self.session_summary(&s)?));
+            return Ok(ReviewView::Summary(Box::new(self.session_summary(&s)?)));
         }
         self.checkpoint(&mut s);
         self.remember_step(&s, None)?;
@@ -185,7 +185,7 @@ impl App {
         s.status = "ended".into();
         s.ended_at = Some(self.clock.now().to_rfc3339());
         self.save_session(&s)?;
-        Ok(ReviewView::Summary(self.session_summary(&s)?))
+        Ok(ReviewView::Summary(Box::new(self.session_summary(&s)?)))
     }
     pub(crate) fn session_activity(
         &mut self,
@@ -218,7 +218,7 @@ impl App {
     }
     pub(crate) fn session_view(&mut self, s: &mut Session) -> AppResult<ReviewView> {
         if s.status != "active" {
-            return Ok(ReviewView::Summary(self.session_summary(s)?));
+            return Ok(ReviewView::Summary(Box::new(self.session_summary(s)?)));
         }
         // Resume pre-0.5 sessions without hiding work. Parked presentations
         // remain reserved until their turn, including already revealed answers.
@@ -291,7 +291,7 @@ impl App {
                 s.status = "complete".into();
                 s.ended_at = Some(self.clock.now().to_rfc3339());
                 self.save_session(s)?;
-                return Ok(ReviewView::Summary(self.session_summary(s)?));
+                return Ok(ReviewView::Summary(Box::new(self.session_summary(s)?)));
             }
         }
         let next_due_at = self.next_due(&s.deck_id)?;
