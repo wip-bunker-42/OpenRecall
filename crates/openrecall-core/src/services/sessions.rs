@@ -300,108 +300,110 @@ impl App {
             total: s.attempts + (due.len() as u32).max(u32::from(s.current.is_some())),
             completed: s.attempts,
         };
-        let p = s.current.as_mut().ok_or_else(|| AppError::new("noQuestion"))?;
-            let mut card: CardDetail = self.store.get("cards", &p.card_id)?;
-            let old_bag = card.bag.clone();
-            let ids = card.forms.iter().map(|f| f.id.clone()).collect::<Vec<_>>();
-            let selected = reserve_form(&mut card.bag, &ids, self.random.as_mut())?;
-            if card.bag != old_bag {
-                self.remember_reservation(&s.id, &card.id, &old_bag)?;
-                if let Some(undo_id) = &s.undo_id {
-                    use crate::domain::review::{ActionRecord, UndoRecord};
-                    let mut undo: UndoRecord = self.store.get("undo_records", undo_id)?;
-                    let action: ActionRecord = self.store.get("actions", &undo.action_id)?;
-                    if action.choice_outcome.is_some()
-                        && card.id != undo.card_before.id
-                        && !undo
-                            .deferred_card_befores
-                            .iter()
-                            .any(|before| before.id == card.id)
-                    {
-                        let mut before = card.clone();
-                        before.bag = old_bag;
-                        undo.deferred_card_befores.push(before);
-                        self.store.conn.execute(
-                            "UPDATE undo_records SET payload=?1 WHERE id=?2",
-                            rusqlite::params![serde_json::to_string(&undo)?, undo_id],
-                        )?;
-                    }
+        let p = s
+            .current
+            .as_mut()
+            .ok_or_else(|| AppError::new("noQuestion"))?;
+        let mut card: CardDetail = self.store.get("cards", &p.card_id)?;
+        let old_bag = card.bag.clone();
+        let ids = card.forms.iter().map(|f| f.id.clone()).collect::<Vec<_>>();
+        let selected = reserve_form(&mut card.bag, &ids, self.random.as_mut())?;
+        if card.bag != old_bag {
+            self.remember_reservation(&s.id, &card.id, &old_bag)?;
+            if let Some(undo_id) = &s.undo_id {
+                use crate::domain::review::{ActionRecord, UndoRecord};
+                let mut undo: UndoRecord = self.store.get("undo_records", undo_id)?;
+                let action: ActionRecord = self.store.get("actions", &undo.action_id)?;
+                if action.choice_outcome.is_some()
+                    && card.id != undo.card_before.id
+                    && !undo
+                        .deferred_card_befores
+                        .iter()
+                        .any(|before| before.id == card.id)
+                {
+                    let mut before = card.clone();
+                    before.bag = old_bag;
+                    undo.deferred_card_befores.push(before);
+                    self.store.conn.execute(
+                        "UPDATE undo_records SET payload=?1 WHERE id=?2",
+                        rusqlite::params![serde_json::to_string(&undo)?, undo_id],
+                    )?;
                 }
-                self.save_card(&card)?;
             }
-            if !p.form_id.is_empty() && (p.form_id != selected || p.card_revision != card.revision)
-            {
-                p.answer_revealed = false;
-                p.choices = None;
+            self.save_card(&card)?;
+        }
+        if !p.form_id.is_empty() && (p.form_id != selected || p.card_revision != card.revision) {
+            p.answer_revealed = false;
+            p.choices = None;
+        }
+        p.form_id = selected;
+        p.card_revision = card.revision.clone();
+        let form = card
+            .forms
+            .iter()
+            .find(|f| f.id == p.form_id)
+            .cloned()
+            .ok_or_else(|| AppError::new("noForms"))?;
+        if let Some(set) = &form.multiple_choice {
+            if p.choices.is_none() {
+                p.choices = Some(ChoicePresentation {
+                    order: reserve_choice_order(
+                        set,
+                        card.previous_choice_orders.get(&form.id).map(Vec::as_slice),
+                        self.random.as_mut(),
+                    ),
+                    selected_ids: vec![],
+                    confirmed_correct: false,
+                });
             }
-            p.form_id = selected;
-            p.card_revision = card.revision.clone();
-            let form = card
-                .forms
-                .iter()
-                .find(|f| f.id == p.form_id)
-                .cloned()
-                .ok_or_else(|| AppError::new("noForms"))?;
-            if let Some(set) = &form.multiple_choice {
-                if p.choices.is_none() {
-                    p.choices = Some(ChoicePresentation {
-                        order: reserve_choice_order(
-                            set,
-                            card.previous_choice_orders.get(&form.id).map(Vec::as_slice),
-                            self.random.as_mut(),
-                        ),
-                        selected_ids: vec![],
-                        confirmed_correct: false,
-                    });
+        } else {
+            p.choices = None;
+        }
+        let preview_time = self.clock.now();
+        let mode = self.review_mode(&s.deck_id)?;
+        let kind = if mode == ReviewMode::Spelling {
+            DeckKind::Spelling
+        } else {
+            DeckKind::Standard
+        };
+        let can_rate = manual_grade_allowed(kind, &form, p);
+        let previews = if can_rate {
+            Some(self.card_previews(&card, preview_time)?)
+        } else {
+            None
+        };
+        let frame = ReviewFrame {
+            choices: p.choices.clone(),
+            mode,
+            can_rate,
+            preview_due_at: previews.as_ref().map(|previews| {
+                let due = |seconds: f64| {
+                    (preview_time
+                        + chrono::Duration::milliseconds((seconds * 1000.0).round() as i64))
+                    .to_rfc3339()
+                };
+                RatingDueDates {
+                    again: due(previews.again.interval_seconds),
+                    hard: due(previews.hard.interval_seconds),
+                    good: due(previews.good.interval_seconds),
+                    easy: due(previews.easy.interval_seconds),
                 }
-            } else {
-                p.choices = None;
-            }
-            let preview_time = self.clock.now();
-            let mode = self.review_mode(&s.deck_id)?;
-            let kind = if mode == ReviewMode::Spelling {
-                DeckKind::Spelling
-            } else {
-                DeckKind::Standard
-            };
-            let can_rate = manual_grade_allowed(kind, &form, p);
-            let previews = if can_rate {
-                Some(self.card_previews(&card, preview_time)?)
-            } else {
-                None
-            };
-            let frame = ReviewFrame {
-                choices: p.choices.clone(),
-                mode,
-                can_rate,
-                preview_due_at: previews.as_ref().map(|previews| {
-                    let due = |seconds: f64| {
-                        (preview_time
-                            + chrono::Duration::milliseconds((seconds * 1000.0).round() as i64))
-                        .to_rfc3339()
-                    };
-                    RatingDueDates {
-                        again: due(previews.again.interval_seconds),
-                        hard: due(previews.hard.interval_seconds),
-                        good: due(previews.good.interval_seconds),
-                        easy: due(previews.easy.interval_seconds),
-                    }
-                }),
-                last_review: s.last_review.clone(),
-                session_id: s.id.clone(),
-                filter: ReviewFilter::All,
-                presentation_id: p.id.clone(),
-                card_revision: card.revision.clone(),
-                card,
-                form,
-                answer_revealed: p.answer_revealed,
-                previews,
-                progress,
-                next_due_at,
-                can_undo: s.undo_id.is_some() || self.has_review_step(&s.id)?,
-            };
-            self.save_session(s)?;
-            Ok(ReviewView::Question(Box::new(frame)))
+            }),
+            last_review: s.last_review.clone(),
+            session_id: s.id.clone(),
+            filter: ReviewFilter::All,
+            presentation_id: p.id.clone(),
+            card_revision: card.revision.clone(),
+            card,
+            form,
+            answer_revealed: p.answer_revealed,
+            previews,
+            progress,
+            next_due_at,
+            can_undo: s.undo_id.is_some() || self.has_review_step(&s.id)?,
+        };
+        self.save_session(s)?;
+        Ok(ReviewView::Question(Box::new(frame)))
     }
     pub(crate) fn session_summary(&self, s: &Session) -> AppResult<SessionSummary> {
         let ended = s

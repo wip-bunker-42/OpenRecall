@@ -35,16 +35,18 @@ Linux x64 packages. macOS downloads remain available in releases through 0.2.0.
 - Create/edit/delete cards, including any number of alternative wordings. All
   forms belong to one logical card and share its memory state and due date.
 - Forms are shuffled without replacement through a persistent bag. With more
-  than one form, the boundary between cycles avoids an immediate repeat. Revealing
-  or switching filters does not consume a form; grading does.
-- Start with all due cards, including new and due learning cards, ordered by due
-  time. Filter to never-reviewed or previously-reviewed cards. Cards becoming due
-  during an active session join its queue without interrupting the current question.
-- Reveal the answer, then choose Again/Hard/Good/Easy using Arabic labels. Each
-  rating's accessible name includes its approximate interval; the committed result
+  than one form, the boundary between cycles avoids an immediate repeat. Grading consumes
+  a form. Revealing the answer keeps it reserved.
+- Previously rated cards that are due take priority over new cards. Each group
+  uses earliest due time first. Arrivals wait for the current question to finish.
+- Copy an Arabic report from the library with deck names, review metrics and daily
+  completions. The report omits card content and stays on the local clipboard.
+- Standard rating buttons start with Easy. Spelling starts with Again. Shortcuts
+  stay 1 for Again through 4 for Easy. The accessible name includes the interval.
+  The committed result
   shows the actual next due time. Undo restores the previous question, answer,
   learning state, form bag, queue and session counters.
-- Delete the current card and all its forms directly during review. Undo restores the card, logs, spelling sources and session state. Local deletion recovery stays out of portable backups. Undo also covers reveal, filters, choice confirmation, continuing feedback and manual session end.
+- Delete the current card and all its forms directly during review. Undo restores the card, logs, spelling sources and session state. Local deletion recovery stays out of portable backups. Undo also covers reveal, choice confirmation, continuing feedback and manual session end.
 - Session summaries distinguish attempts, unique cards, ratings and active study
   time. Review headings are the labels `السؤال` (H1), `الإجابة` (H2) and
   `الملاحظات` (H3 when notes exist). Card content remains ordinary text.

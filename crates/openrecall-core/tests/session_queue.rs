@@ -62,7 +62,10 @@ fn due_reviews_win_ties_and_older_new_cards_cannot_block_them() {
             review_count: 0,
         },
     ];
-    let ids: Vec<_> = select_due(&entries, now).into_iter().map(|c| c.card_id).collect();
+    let ids: Vec<_> = select_due(&entries, now)
+        .into_iter()
+        .map(|c| c.card_id)
+        .collect();
     assert_eq!(ids, vec!["oldest", "review", "older new", "later"]);
 }
 fn future_card(f: &mut Fixture, id: &str, after: i64) {

@@ -303,7 +303,10 @@ fn due_review_overtakes_older_new_cards_only_after_the_visible_question() {
     let sid = start["payload"]["sessionId"].clone();
     let grade = |f: &mut Fixture, rating: &str, token: &str| {
         let r = f.call("revealAnswer", json!({"sessionId":sid}));
-        f.app.execute_json(request(&r["payload"], rating, token)).unwrap()["payload"].clone()
+        f.app
+            .execute_json(request(&r["payload"], rating, token))
+            .unwrap()["payload"]
+            .clone()
     };
     assert_eq!(grade(&mut f, "again", "a1")["payload"]["card"]["id"], b);
     f.advance(61);

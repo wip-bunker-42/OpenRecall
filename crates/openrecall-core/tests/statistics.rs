@@ -167,10 +167,15 @@ fn forecasts_respect_cairo_fall_back_and_configured_rollover_without_changing_du
 #[test]
 fn statistics_copy_includes_decks_without_exposing_content_or_inventing_rates() {
     let mut f = Fixture::new();
-    assert!(f.app.statistics_copy_text().unwrap().contains("المجموعات 0"));
+    assert!(
+        f.app
+            .statistics_copy_text()
+            .unwrap()
+            .contains("المجموعات 0")
+    );
     let d = f.deck("دراسة");
-    f.card(&d,"PRIVATE_FRONT","PRIVATE_ANSWER");
-    f.call("createSpellingDeck",json!({"sourceDeckId":d}));
+    f.card(&d, "PRIVATE_FRONT", "PRIVATE_ANSWER");
+    f.call("createSpellingDeck", json!({"sourceDeckId":d}));
     let text = f.app.statistics_copy_text().unwrap();
     assert!(text.contains("المجموعة — دراسة"));
     assert!(text.contains("مجموعة التدرب على الكتابة"));
