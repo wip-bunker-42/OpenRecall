@@ -23,7 +23,7 @@ describe('native restart and live review', () => {
     await click('عرض الإجابة');
     await expect($('h2=الإجابة')).toBeFocused();
     await expect($('.rating-again')).not.toHaveAttribute('aria-describedby');
-    await expect($('.rating-grid button')).toHaveAttribute('class', 'rating rating-easy');
+    await expect($('.rating-grid > :first-child .rating-easy')).toBeDisplayed();
     await audit('native-revealed');
     await $('.rating-again').click();
     const parked = await $('.question-text').getText();
