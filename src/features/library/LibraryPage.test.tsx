@@ -87,3 +87,18 @@ it('explains that explicit spelling group deletion removes its progress while ke
     payload: { deckId: spellingDeck.id, expectedRevision: spellingDeck.revision },
   });
 });
+
+it('copies fresh statistics on demand while library details stay closed and reports failures', async () => {
+  const user = userEvent.setup();
+  const copyStatistics = vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValue(undefined);
+  const native = { ...nativeFixture, copyStatistics };
+  render(<App api={fixtureApi()} native={native} />);
+  const button = await screen.findByRole('button', { name: 'نسخ الإحصائيات' });
+  expect(copyStatistics).not.toHaveBeenCalled();
+  await user.click(button);
+  expect(await screen.findByText(/تعذر نسخ الإحصائيات/)).toBeVisible();
+  await user.click(button);
+  expect(await screen.findByText('نُسخت الإحصائيات إلى الحافظة.')).toBeVisible();
+  expect(copyStatistics).toHaveBeenCalledTimes(2);
+  expect(screen.getByText('إحصاءات المكتبة').closest('details')).not.toHaveAttribute('open');
+});

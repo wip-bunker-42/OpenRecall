@@ -294,3 +294,29 @@ fn leaving_summary_explicitly_invalidates_undo() {
         "undoUnavailable"
     );
 }
+
+#[test]
+fn due_review_overtakes_older_new_cards_only_after_the_visible_question() {
+    let mut f = Fixture::new();
+    let deck = f.deck("priority");
+    let a = f.card(&deck, "A", "a");
+    f.advance(1);
+    let b = f.card(&deck, "B", "b");
+    f.advance(1);
+    let c = f.card(&deck, "C", "c");
+    let start = f.call("startSession", json!({"deckId":deck}));
+    let sid = start["payload"]["sessionId"].clone();
+    let grade = |f: &mut Fixture, rating: &str, token: &str| {
+        let r = f.call("revealAnswer", json!({"sessionId":sid}));
+        f.app.execute_json(request(&r["payload"], rating, token)).unwrap()["payload"].clone()
+    };
+    assert_eq!(grade(&mut f, "again", "a1")["payload"]["card"]["id"], b);
+    f.advance(61);
+    let shown = f.call("readSession", json!({"sessionId":sid}));
+    assert_eq!(shown["payload"]["card"]["id"], b);
+    assert_eq!(grade(&mut f, "good", "b1")["payload"]["card"]["id"], a);
+    let restored = f.call("undoReview", json!({"sessionId":sid}));
+    assert_eq!(restored["payload"]["card"]["id"], b);
+    assert_eq!(grade(&mut f, "good", "b2")["payload"]["card"]["id"], a);
+    assert_eq!(grade(&mut f, "easy", "a2")["payload"]["card"]["id"], c);
+}

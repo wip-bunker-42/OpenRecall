@@ -418,3 +418,16 @@ it('reports background refresh failures without stealing keyboard focus', async 
     vi.useRealTimers();
   }
 });
+
+it('puts easy first for keyboard and screen reader users without changing shortcut 4', async () => {
+  const user = userEvent.setup();
+  const calls: Request[] = [];
+  render(<ReviewPage sessionId="session-1" api={reviewApi(calls)} navigate={vi.fn()} />);
+  await user.click(await screen.findByRole('button', { name: 'عرض الإجابة' }));
+  await user.tab();
+  expect(screen.getByRole('button', { name: /افتكرتها بسهولة/ })).toHaveFocus();
+  expect(screen.queryByText('بطاقات هذه الجلسة')).not.toBeInTheDocument();
+  await user.keyboard('4');
+  await screen.findByRole('heading', { name: 'ملخص الجلسة' });
+  expect(calls.find((r) => r.kind === 'rateCard')).toMatchObject({ payload: { rating: 'easy' } });
+});
