@@ -4,6 +4,7 @@ describe('native restart and live review', () => {
     await heading('مجموعاتي');
     await click('نسخ الإحصائيات');
     await expect($('p=نُسخت الإحصائيات إلى الحافظة.')).toBeDisplayed();
+    await expect($('button=نسخ الإحصائيات')).toBeFocused();
     await expect($('button=اختبار أصلي')).toBeDisplayed();
     await click('الإعدادات');
     await $('input[name="minIntervalSeconds"]').setValue('10');
