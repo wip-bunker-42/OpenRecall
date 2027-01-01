@@ -331,7 +331,7 @@ impl App {
         session.keep_empty_filter = false;
         let next_card_before = match destination {
             GradeDestination::Advance => self
-                .due_cards(&session.deck_id, session.filter)?
+                .due_cards(&session.deck_id)?
                 .into_iter()
                 .next()
                 .filter(|c| c.id != card.id),

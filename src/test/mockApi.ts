@@ -57,6 +57,7 @@ export function fixtureApi(
   });
 }
 export const nativeFixture: NativeApi = {
+  copyStatistics: async () => {},
   copyQuestion: async () => {},
   async getUpdateStatus() {
     return {

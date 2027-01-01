@@ -28,7 +28,7 @@ fn rating_preview_absolute_due_instants_come_from_the_native_clock() {
     }
 }
 #[test]
-fn due_order_filters_and_future_exclusion_are_explicit() {
+fn due_reviews_win_ties_and_older_new_cards_cannot_block_them() {
     let now: DateTime<Utc> = "2026-10-24T00:00:00Z".parse().unwrap();
     let entries = vec![
         QueueEntry {
@@ -44,21 +44,29 @@ fn due_order_filters_and_future_exclusion_are_explicit() {
             review_count: 2,
         },
         QueueEntry {
+            card_id: "older new".into(),
+            due_at: now - chrono::Duration::days(2),
+            created_at: now - chrono::Duration::days(2),
+            review_count: 0,
+        },
+        QueueEntry {
+            card_id: "review".into(),
+            due_at: now,
+            created_at: now,
+            review_count: 1,
+        },
+        QueueEntry {
             card_id: "future".into(),
             due_at: now + chrono::Duration::seconds(1),
             created_at: now,
             review_count: 0,
         },
     ];
-    let ids = |filter| {
-        select_due(&entries, filter, now)
-            .into_iter()
-            .map(|c| c.card_id)
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(ids(ReviewFilter::All), vec!["oldest", "later"]);
-    assert_eq!(ids(ReviewFilter::New), vec!["later"]);
-    assert_eq!(ids(ReviewFilter::PreviouslyReviewed), vec!["oldest"]);
+    let ids: Vec<_> = select_due(&entries, now)
+        .into_iter()
+        .map(|c| c.card_id)
+        .collect();
+    assert_eq!(ids, vec!["oldest", "review", "older new", "later"]);
 }
 fn future_card(f: &mut Fixture, id: &str, after: i64) {
     use openrecall_core::Clock;
@@ -73,7 +81,7 @@ fn future_card(f: &mut Fixture, id: &str, after: i64) {
     .unwrap();
 }
 #[test]
-fn live_arrivals_do_not_preempt_question_and_filters_park_revealed_form() {
+fn live_arrivals_do_not_preempt_question_and_legacy_parked_form_resumes() {
     let mut f = Fixture::new();
     let deck = f.deck("مراجعة");
     let a = f.card(&deck, "سؤال", "جواب");
@@ -90,12 +98,9 @@ fn live_arrivals_do_not_preempt_question_and_filters_park_revealed_form() {
     let reveal = f.call("revealAnswer", json!({"sessionId":sid}));
     let form = reveal["payload"]["form"]["id"].clone();
     assert_eq!(reveal["payload"]["answerRevealed"], true);
-    let empty = f.call(
-        "setReviewFilter",
-        json!({"sessionId":sid,"filter":"previouslyReviewed"}),
-    );
-    assert_eq!(empty["state"], "emptyFilter");
-    let restored = f.call("setReviewFilter", json!({"sessionId":sid,"filter":"all"}));
+    f.park_legacy(&sid, "previouslyReviewed");
+    let restored = f.call("resumeSession", json!({"sessionId":sid}));
+    assert_eq!(restored["payload"]["filter"], "all");
     assert_eq!(restored["payload"]["form"]["id"], form);
     assert_eq!(restored["payload"]["answerRevealed"], true);
     f.advance(21);

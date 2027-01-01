@@ -44,8 +44,12 @@ impl App {
         s.clock_checkpoint = now;
         s.runtime_id = self.runtime_id.clone();
     }
-    pub(crate) fn due_cards(&self, deck: &str, filter: ReviewFilter) -> AppResult<Vec<CardDetail>> {
-        let mut stmt=self.store.conn.prepare(&format!("SELECT payload FROM cards WHERE deck_id=?1 AND due_ms<=?2 AND {} ORDER BY due_ms,created_ms,id",filter.sql()))?;
+    pub(crate) fn due_cards(&self, deck: &str) -> AppResult<Vec<CardDetail>> {
+        // A new card's import time must not outrank a scheduled review.
+        let mut stmt = self.store.conn.prepare(
+            "SELECT payload FROM cards WHERE deck_id=?1 AND due_ms<=?2
+             ORDER BY (review_count=0),due_ms,created_ms,id",
+        )?;
         stmt.query_map(
             rusqlite::params![deck, self.clock.now().timestamp_millis()],
             |r| r.get::<_, String>(0),
@@ -53,12 +57,9 @@ impl App {
         .map(|r| Ok(serde_json::from_str(&r?)?))
         .collect()
     }
-    pub(crate) fn next_due(&self, deck: &str, filter: ReviewFilter) -> AppResult<Option<String>> {
+    pub(crate) fn next_due(&self, deck: &str) -> AppResult<Option<String>> {
         let value: Option<i64> = self.store.conn.query_row(
-            &format!(
-                "SELECT min(due_ms) FROM cards WHERE deck_id=?1 AND due_ms>?2 AND {}",
-                filter.sql()
-            ),
+            "SELECT min(due_ms) FROM cards WHERE deck_id=?1 AND due_ms>?2",
             rusqlite::params![deck, self.clock.now().timestamp_millis()],
             |r| r.get(0),
         )?;
@@ -142,37 +143,6 @@ impl App {
         self.checkpoint(&mut s);
         self.session_view(&mut s)
     }
-    pub(crate) fn set_filter(
-        &mut self,
-        session_id: String,
-        filter: ReviewFilter,
-    ) -> AppResult<ReviewView> {
-        let mut s: Session = self.store.get("sessions", &session_id)?;
-        self.checkpoint(&mut s);
-        if s.status != "active" {
-            return Err(AppError::new("sessionFinished"));
-        }
-        if s.filter != filter {
-            self.remember_step(&s, None)?;
-            s.filter_changes.push(FilterChange {
-                at: self.clock.now().to_rfc3339(),
-                from: s.filter,
-                to: filter,
-            });
-            s.filter = filter;
-        }
-        if let Some(current) = s.current.take() {
-            let card: CardDetail = self.store.get("cards", &current.card_id)?;
-            if filter.matches(card.review_count) {
-                s.current = Some(current);
-            } else {
-                s.parked.retain(|p| p.card_id != current.card_id);
-                s.parked.push(current);
-            }
-        }
-        s.keep_empty_filter = true;
-        self.session_view(&mut s)
-    }
     pub(crate) fn reveal_answer(&mut self, session_id: String) -> AppResult<ReviewView> {
         let mut s: Session = self.store.get("sessions", &session_id)?;
         if self.review_mode(&s.deck_id)? == ReviewMode::Spelling {
@@ -207,7 +177,7 @@ impl App {
     pub(crate) fn end_session(&mut self, session_id: String) -> AppResult<ReviewView> {
         let mut s: Session = self.store.get("sessions", &session_id)?;
         if s.status != "active" {
-            return Ok(ReviewView::Summary(self.session_summary(&s)?));
+            return Ok(ReviewView::Summary(Box::new(self.session_summary(&s)?)));
         }
         self.checkpoint(&mut s);
         self.remember_step(&s, None)?;
@@ -215,7 +185,7 @@ impl App {
         s.status = "ended".into();
         s.ended_at = Some(self.clock.now().to_rfc3339());
         self.save_session(&s)?;
-        Ok(ReviewView::Summary(self.session_summary(&s)?))
+        Ok(ReviewView::Summary(Box::new(self.session_summary(&s)?)))
     }
     pub(crate) fn session_activity(
         &mut self,
@@ -240,7 +210,7 @@ impl App {
             .map(|s| ResumableSession {
                 session_id: s.id,
                 deck_id: s.deck_id,
-                filter: s.filter,
+                filter: ReviewFilter::All,
                 started_at: s.started_at,
                 attempts: s.attempts,
             })
@@ -248,9 +218,13 @@ impl App {
     }
     pub(crate) fn session_view(&mut self, s: &mut Session) -> AppResult<ReviewView> {
         if s.status != "active" {
-            return Ok(ReviewView::Summary(self.session_summary(s)?));
+            return Ok(ReviewView::Summary(Box::new(self.session_summary(s)?)));
         }
-        let due = self.due_cards(&s.deck_id, s.filter)?;
+        // Resume pre-0.5 sessions without hiding work. Parked presentations
+        // remain reserved until their turn, including already revealed answers.
+        s.filter = ReviewFilter::All;
+        s.keep_empty_filter = false;
+        let due = self.due_cards(&s.deck_id)?;
         if let Some(feedback) = &s.choice_feedback {
             let set = feedback
                 .form
@@ -280,13 +254,13 @@ impl App {
                     .collect(),
                 unknown: feedback.unknown,
                 last_review: s.last_review.clone(),
-                filter: s.filter,
+                filter: ReviewFilter::All,
                 progress: Progress {
                     current: s.attempts,
                     total: s.attempts + due.len() as u32,
                     completed: s.attempts,
                 },
-                next_due_at: self.next_due(&s.deck_id, s.filter)?,
+                next_due_at: self.next_due(&s.deck_id)?,
                 can_undo: s.undo_id.is_some() || self.has_review_step(&s.id)?,
             };
             self.save_session(s)?;
@@ -313,133 +287,123 @@ impl App {
                         active_ms: 0,
                     })
                 };
-            } else if !s.keep_empty_filter {
+            } else {
                 s.status = "complete".into();
                 s.ended_at = Some(self.clock.now().to_rfc3339());
                 self.save_session(s)?;
-                return Ok(ReviewView::Summary(self.session_summary(s)?));
+                return Ok(ReviewView::Summary(Box::new(self.session_summary(s)?)));
             }
         }
-        let next_due_at = self.next_due(&s.deck_id, s.filter)?;
+        let next_due_at = self.next_due(&s.deck_id)?;
         let progress = Progress {
             current: s.attempts + u32::from(s.current.is_some()),
             total: s.attempts + (due.len() as u32).max(u32::from(s.current.is_some())),
             completed: s.attempts,
         };
-        if let Some(p) = s.current.as_mut() {
-            let mut card: CardDetail = self.store.get("cards", &p.card_id)?;
-            let old_bag = card.bag.clone();
-            let ids = card.forms.iter().map(|f| f.id.clone()).collect::<Vec<_>>();
-            let selected = reserve_form(&mut card.bag, &ids, self.random.as_mut())?;
-            if card.bag != old_bag {
-                self.remember_reservation(&s.id, &card.id, &old_bag)?;
-                if let Some(undo_id) = &s.undo_id {
-                    use crate::domain::review::{ActionRecord, UndoRecord};
-                    let mut undo: UndoRecord = self.store.get("undo_records", undo_id)?;
-                    let action: ActionRecord = self.store.get("actions", &undo.action_id)?;
-                    if action.choice_outcome.is_some()
-                        && card.id != undo.card_before.id
-                        && !undo
-                            .deferred_card_befores
-                            .iter()
-                            .any(|before| before.id == card.id)
-                    {
-                        let mut before = card.clone();
-                        before.bag = old_bag;
-                        undo.deferred_card_befores.push(before);
-                        self.store.conn.execute(
-                            "UPDATE undo_records SET payload=?1 WHERE id=?2",
-                            rusqlite::params![serde_json::to_string(&undo)?, undo_id],
-                        )?;
-                    }
+        let p = s
+            .current
+            .as_mut()
+            .ok_or_else(|| AppError::new("noQuestion"))?;
+        let mut card: CardDetail = self.store.get("cards", &p.card_id)?;
+        let old_bag = card.bag.clone();
+        let ids = card.forms.iter().map(|f| f.id.clone()).collect::<Vec<_>>();
+        let selected = reserve_form(&mut card.bag, &ids, self.random.as_mut())?;
+        if card.bag != old_bag {
+            self.remember_reservation(&s.id, &card.id, &old_bag)?;
+            if let Some(undo_id) = &s.undo_id {
+                use crate::domain::review::{ActionRecord, UndoRecord};
+                let mut undo: UndoRecord = self.store.get("undo_records", undo_id)?;
+                let action: ActionRecord = self.store.get("actions", &undo.action_id)?;
+                if action.choice_outcome.is_some()
+                    && card.id != undo.card_before.id
+                    && !undo
+                        .deferred_card_befores
+                        .iter()
+                        .any(|before| before.id == card.id)
+                {
+                    let mut before = card.clone();
+                    before.bag = old_bag;
+                    undo.deferred_card_befores.push(before);
+                    self.store.conn.execute(
+                        "UPDATE undo_records SET payload=?1 WHERE id=?2",
+                        rusqlite::params![serde_json::to_string(&undo)?, undo_id],
+                    )?;
                 }
-                self.save_card(&card)?;
             }
-            if !p.form_id.is_empty() && (p.form_id != selected || p.card_revision != card.revision)
-            {
-                p.answer_revealed = false;
-                p.choices = None;
-            }
-            p.form_id = selected;
-            p.card_revision = card.revision.clone();
-            let form = card
-                .forms
-                .iter()
-                .find(|f| f.id == p.form_id)
-                .cloned()
-                .ok_or_else(|| AppError::new("noForms"))?;
-            if let Some(set) = &form.multiple_choice {
-                if p.choices.is_none() {
-                    p.choices = Some(ChoicePresentation {
-                        order: reserve_choice_order(
-                            set,
-                            card.previous_choice_orders.get(&form.id).map(Vec::as_slice),
-                            self.random.as_mut(),
-                        ),
-                        selected_ids: vec![],
-                        confirmed_correct: false,
-                    });
-                }
-            } else {
-                p.choices = None;
-            }
-            let preview_time = self.clock.now();
-            let mode = self.review_mode(&s.deck_id)?;
-            let kind = if mode == ReviewMode::Spelling {
-                DeckKind::Spelling
-            } else {
-                DeckKind::Standard
-            };
-            let can_rate = manual_grade_allowed(kind, &form, p);
-            let previews = if can_rate {
-                Some(self.card_previews(&card, preview_time)?)
-            } else {
-                None
-            };
-            let frame = ReviewFrame {
-                choices: p.choices.clone(),
-                mode,
-                can_rate,
-                preview_due_at: previews.as_ref().map(|previews| {
-                    let due = |seconds: f64| {
-                        (preview_time
-                            + chrono::Duration::milliseconds((seconds * 1000.0).round() as i64))
-                        .to_rfc3339()
-                    };
-                    RatingDueDates {
-                        again: due(previews.again.interval_seconds),
-                        hard: due(previews.hard.interval_seconds),
-                        good: due(previews.good.interval_seconds),
-                        easy: due(previews.easy.interval_seconds),
-                    }
-                }),
-                last_review: s.last_review.clone(),
-                session_id: s.id.clone(),
-                filter: s.filter,
-                presentation_id: p.id.clone(),
-                card_revision: card.revision.clone(),
-                card,
-                form,
-                answer_revealed: p.answer_revealed,
-                previews,
-                progress,
-                next_due_at,
-                can_undo: s.undo_id.is_some() || self.has_review_step(&s.id)?,
-            };
-            self.save_session(s)?;
-            Ok(ReviewView::Question(Box::new(frame)))
-        } else {
-            let empty = EmptyFilterView {
-                last_review: s.last_review.clone(),
-                session_id: s.id.clone(),
-                filter: s.filter,
-                next_due_at,
-                progress,
-                can_undo: s.undo_id.is_some() || self.has_review_step(&s.id)?,
-            };
-            self.save_session(s)?;
-            Ok(ReviewView::EmptyFilter(empty))
+            self.save_card(&card)?;
         }
+        if !p.form_id.is_empty() && (p.form_id != selected || p.card_revision != card.revision) {
+            p.answer_revealed = false;
+            p.choices = None;
+        }
+        p.form_id = selected;
+        p.card_revision = card.revision.clone();
+        let form = card
+            .forms
+            .iter()
+            .find(|f| f.id == p.form_id)
+            .cloned()
+            .ok_or_else(|| AppError::new("noForms"))?;
+        if let Some(set) = &form.multiple_choice {
+            if p.choices.is_none() {
+                p.choices = Some(ChoicePresentation {
+                    order: reserve_choice_order(
+                        set,
+                        card.previous_choice_orders.get(&form.id).map(Vec::as_slice),
+                        self.random.as_mut(),
+                    ),
+                    selected_ids: vec![],
+                    confirmed_correct: false,
+                });
+            }
+        } else {
+            p.choices = None;
+        }
+        let preview_time = self.clock.now();
+        let mode = self.review_mode(&s.deck_id)?;
+        let kind = if mode == ReviewMode::Spelling {
+            DeckKind::Spelling
+        } else {
+            DeckKind::Standard
+        };
+        let can_rate = manual_grade_allowed(kind, &form, p);
+        let previews = if can_rate {
+            Some(self.card_previews(&card, preview_time)?)
+        } else {
+            None
+        };
+        let frame = ReviewFrame {
+            choices: p.choices.clone(),
+            mode,
+            can_rate,
+            preview_due_at: previews.as_ref().map(|previews| {
+                let due = |seconds: f64| {
+                    (preview_time
+                        + chrono::Duration::milliseconds((seconds * 1000.0).round() as i64))
+                    .to_rfc3339()
+                };
+                RatingDueDates {
+                    again: due(previews.again.interval_seconds),
+                    hard: due(previews.hard.interval_seconds),
+                    good: due(previews.good.interval_seconds),
+                    easy: due(previews.easy.interval_seconds),
+                }
+            }),
+            last_review: s.last_review.clone(),
+            session_id: s.id.clone(),
+            filter: ReviewFilter::All,
+            presentation_id: p.id.clone(),
+            card_revision: card.revision.clone(),
+            card,
+            form,
+            answer_revealed: p.answer_revealed,
+            previews,
+            progress,
+            next_due_at,
+            can_undo: s.undo_id.is_some() || self.has_review_step(&s.id)?,
+        };
+        self.save_session(s)?;
+        Ok(ReviewView::Question(Box::new(frame)))
     }
     pub(crate) fn session_summary(&self, s: &Session) -> AppResult<SessionSummary> {
         let ended = s
@@ -451,10 +415,11 @@ impl App {
             .parse()
             .map_err(|_| AppError::new("invalidHistory"))?;
         let end: DateTime<Utc> = ended.parse().map_err(|_| AppError::new("invalidHistory"))?;
+        let remaining = self.due_cards(&s.deck_id)?.len() as u32;
         Ok(SessionSummary {
             last_review: s.last_review.clone(),
             session_id: s.id.clone(),
-            filter: s.filter,
+            filter: ReviewFilter::All,
             filter_changes: s.filter_changes.clone(),
             started_at: s.started_at.clone(),
             ended_at: ended,
@@ -469,9 +434,9 @@ impl App {
             } else {
                 Some(s.response_ms as f64 / s.attempts as f64)
             },
-            matching_due_remaining: self.due_cards(&s.deck_id, s.filter)?.len() as u32,
-            all_due_remaining: self.due_cards(&s.deck_id, ReviewFilter::All)?.len() as u32,
-            next_due_at: self.next_due(&s.deck_id, s.filter)?,
+            matching_due_remaining: remaining,
+            all_due_remaining: remaining,
+            next_due_at: self.next_due(&s.deck_id)?,
             can_undo: s.undo_id.is_some() || self.has_review_step(&s.id)?,
         })
     }

@@ -317,29 +317,6 @@ const api = createApi(async (r) => {
       review = structuredClone(spellingMode || typed ? beforeGrade : revealedFixture);
       payload = review;
       break;
-    case 'setReviewFilter':
-      review =
-        r.payload.filter === 'previouslyReviewed'
-          ? {
-              state: 'emptyFilter',
-              payload: {
-                sessionId: 'session-1',
-                filter: r.payload.filter,
-                nextDueAt: null,
-                progress: { current: 0, total: 0, completed: 0 },
-                canUndo: false,
-                lastReview: null,
-              },
-            }
-          : {
-              state: 'question',
-              payload: {
-                ...(spellingMode ? spellingQuestion : revealedFixture).payload,
-                filter: r.payload.filter,
-              },
-            };
-      payload = review;
-      break;
     case 'setSessionActivity':
       payload = { activeMs: 0, questionMs: 0 };
       break;

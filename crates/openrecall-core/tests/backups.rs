@@ -159,10 +159,7 @@ fn restore_preserves_full_user_state_and_fails_atomically() {
     let frame = &revealed["payload"];
     f.call("rateCard",json!({"sessionId":sid,"presentationId":frame["presentationId"],"rating":"easy","actionId":uuid::Uuid::new_v4(),"expectedCardRevision":frame["cardRevision"]}));
     f.call("undoReview", json!({"sessionId":sid}));
-    f.call(
-        "setReviewFilter",
-        json!({"sessionId":sid,"filter":"previouslyReviewed"}),
-    );
+    f.park_legacy(&sid, "previouslyReviewed");
     let file = f.dir.path().join("backup.json");
     let report = f.app.export_snapshot(&file).unwrap();
     let exported = read(std::path::Path::new(&report.path));
@@ -209,8 +206,8 @@ fn restore_preserves_full_user_state_and_fails_atomically() {
     f.app.export_snapshot(&after).unwrap();
     assert_eq!(read(&after)["data"], exported["data"]);
     let view = f.call("resumeSession", json!({"sessionId":sid}));
-    assert_eq!(view["state"], "emptyFilter");
-    let view = f.call("setReviewFilter", json!({"sessionId":sid,"filter":"all"}));
+    assert_eq!(view["state"], "question");
+    assert_eq!(view["payload"]["filter"], "all");
     assert_eq!(view["payload"]["answerRevealed"], true);
     let frame = &view["payload"];
     f.call("rateCard",json!({"sessionId":sid,"presentationId":frame["presentationId"],"rating":"good","actionId":uuid::Uuid::new_v4(),"expectedCardRevision":frame["cardRevision"]}));

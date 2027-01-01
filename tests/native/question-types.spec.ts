@@ -49,8 +49,7 @@ describe('native typed questions and durable feedback', () => {
           ],
         },
       });
-      await $('input[value="new"]').click();
-      await expect($('input[value="new"]')).toBeChecked();
+      await expect($('.review-filters')).not.toExist();
       await click('متابعة المراجعة');
       await heading('وصلت بطاقة');
       await click('التراجع عن آخر إجراء');

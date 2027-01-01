@@ -131,16 +131,6 @@ pub struct RatingDueDates {
 }
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
-pub struct EmptyFilterView {
-    pub last_review: Option<ReviewResult>,
-    pub session_id: String,
-    pub filter: ReviewFilter,
-    pub next_due_at: Option<String>,
-    pub progress: Progress,
-    pub can_undo: bool,
-}
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
 pub struct SessionSummary {
     pub last_review: Option<ReviewResult>,
     pub session_id: String,
@@ -165,8 +155,7 @@ pub struct SessionSummary {
 pub enum ReviewView {
     Question(Box<ReviewFrame>),
     ChoiceFeedback(Box<ChoiceFeedbackFrame>),
-    EmptyFilter(EmptyFilterView),
-    Summary(SessionSummary),
+    Summary(Box<SessionSummary>),
 }
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]

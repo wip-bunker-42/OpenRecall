@@ -6,7 +6,6 @@ import { spellingDeck, spellingQuestion, sourceContext } from '../../test/spelli
 import { completedFixture } from '../../test/reviewFixtures';
 import type { Request } from '../../shared/generated/Request';
 import type { Response } from '../../shared/generated/Response';
-import type { ReviewView } from '../../shared/generated/ReviewView';
 import { App } from '../../app/App';
 const marker = 'private-attempt-marker';
 it('selects only the word on focus without announcing instructions', async () => {
@@ -150,40 +149,13 @@ it.each(['advance', 'summary'])(
   },
 );
 
-it('preserves input for a same-card filter but destroys it when parked and returned', async () => {
-  const user = userEvent.setup();
-  const api = reviewApi((r) => {
-    if (r.kind === 'setReviewFilter') {
-      const payload = { ...spellingQuestion.payload, filter: r.payload.filter };
-      const view: ReviewView =
-        r.payload.filter === 'previouslyReviewed'
-          ? {
-              state: 'emptyFilter',
-              payload: {
-                sessionId: 'session-1',
-                filter: r.payload.filter,
-                nextDueAt: null,
-                lastReview: null,
-                progress: payload.progress,
-                canUndo: false,
-              },
-            }
-          : { state: 'question', payload };
-      return { kind: r.kind, payload: view };
-    }
-  });
-  render(<ReviewPage sessionId="session-1" api={api} navigate={() => {}} />);
-  const field = await screen.findByRole('textbox', { name: 'مساحة الكتابة' });
-  await user.clear(field);
-  await user.type(field, marker);
-  await user.click(screen.getByLabelText('البطاقات الجديدة فقط'));
-  expect(screen.getByRole('textbox', { name: 'مساحة الكتابة' })).toBe(field);
-  expect(field).toHaveValue(marker);
-  await user.click(screen.getByLabelText('بطاقات سبق تقييمها'));
-  await screen.findByRole('heading', { name: 'لا توجد بطاقات مطابقة الآن' });
-  expect(screen.queryByRole('textbox', { name: 'مساحة الكتابة' })).not.toBeInTheDocument();
-  await user.click(screen.getByLabelText('كل البطاقات المستحقة'));
-  expect(await screen.findByRole('textbox', { name: 'مساحة الكتابة' })).toHaveValue('English\n');
+it('leaves spelling ratings in their original order with no session filters', async () => {
+  render(<ReviewPage sessionId="session-1" api={reviewApi()} navigate={() => {}} />);
+  await screen.findByRole('textbox', { name: 'مساحة الكتابة' });
+  expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  const buttons = screen.getAllByRole('button', { name: /نسيت|افتكرتها/ });
+  expect(buttons.map((b) => b.querySelector('kbd')?.textContent)).toEqual(['1', '2', '3', '4']);
+  expect(buttons[0]).toHaveAccessibleName(/نسيت/);
 });
 
 it('leaves textarea editing shortcuts intact and rates outside it without revealing', async () => {

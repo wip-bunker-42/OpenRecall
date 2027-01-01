@@ -41,8 +41,6 @@ export function ReviewSummary({
             ? 'لا توجد تقييمات بعد'
             : `${number(Math.round(summary.meanResponseMs / 1000))} ثانية`}
         </dd>
-        <dt>مستحقة متبقية ضمن الفلتر</dt>
-        <dd>{number(summary.matchingDueRemaining)}</dd>
         <dt>مستحقة متبقية في المجموعة كلها</dt>
         <dd>{number(summary.allDueRemaining)}</dd>
         <dt>الاستحقاق القادم</dt>
@@ -67,23 +65,6 @@ export function ReviewSummary({
           ))}
         </tbody>
       </table>
-      {summary.filterChanges.length > 0 && (
-        <details>
-          <summary>تغييرات فلتر الجلسة</summary>
-          <ul>
-            {summary.filterChanges.map((change, i) => (
-              <li key={i}>
-                {dateTime(change.at, timezone)}:{' '}
-                {change.to === 'all'
-                  ? 'كل البطاقات المستحقة'
-                  : change.to === 'new'
-                    ? 'البطاقات الجديدة'
-                    : 'بطاقات سبق تقييمها'}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
     </>
   );
 }

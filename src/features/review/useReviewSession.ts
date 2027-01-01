@@ -4,7 +4,6 @@ import type { ReviewView } from '../../shared/generated/ReviewView';
 import type { RateInput } from '../../shared/generated/RateInput';
 import type { DeleteReviewCardInput } from '../../shared/generated/DeleteReviewCardInput';
 import type { Rating } from '../../shared/generated/Rating';
-import type { ReviewFilter } from '../../shared/generated/ReviewFilter';
 import type { ChoiceSubmission } from '../../shared/generated/ChoiceSubmission';
 import type { ConfirmChoicesInput } from '../../shared/generated/ConfirmChoicesInput';
 
@@ -140,14 +139,13 @@ export function useReviewSession(api: Api, sessionId: string) {
   }, [api, sessionId, refresh, activity]);
   const nextDue = view?.payload.nextDueAt;
   const state = view?.state;
-  const filter = view?.payload.filter;
   useEffect(() => {
     if (!nextDue || state === 'summary') return;
     const delta = Date.parse(nextDue) - Date.now();
     const delay = Number.isFinite(delta) ? Math.min(60000, Math.max(500, delta)) : 60000;
     const timer = window.setTimeout(() => void refresh(), delay);
     return () => clearTimeout(timer);
-  }, [nextDue, state, filter, refresh]);
+  }, [nextDue, state, refresh]);
   const reveal = () => run(() => api.call('revealAnswer', { sessionId }));
   const sendAction = (action: ReviewAction) =>
     run(
@@ -247,8 +245,6 @@ export function useReviewSession(api: Api, sessionId: string) {
     );
   const undo = () =>
     run(() => api.call('undoReview', { sessionId }), true, 'تم التراجع عن آخر إجراء.');
-  const setFilter = (filter: ReviewFilter) =>
-    run(() => api.call('setReviewFilter', { sessionId, filter }));
   const end = () => run(() => api.call('endSession', { sessionId }), true, 'انتهت الجلسة.');
   return {
     view,
@@ -266,7 +262,6 @@ export function useReviewSession(api: Api, sessionId: string) {
     retryRating,
     recover,
     undo,
-    setFilter,
     end,
     refresh,
   };

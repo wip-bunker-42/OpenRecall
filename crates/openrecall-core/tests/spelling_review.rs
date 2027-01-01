@@ -194,7 +194,7 @@ fn retained_sources_page_after_every_live_source_is_gone() {
 }
 
 #[test]
-fn spelling_filters_due_arrivals_and_restart_keep_native_presentations() {
+fn spelling_legacy_filters_due_arrivals_and_restart_keep_native_presentations() {
     let mut f = Fixture::new();
     let source = f.deck("Source");
     f.card(&source, "Alpha Beta", "معنى");
@@ -212,19 +212,7 @@ fn spelling_filters_due_arrivals_and_restart_keep_native_presentations() {
     );
     let again = rate(&mut f, &second, "good", &uuid::Uuid::new_v4().to_string())["payload"].clone();
     assert_eq!(again["card"]["id"], first["card"]["id"]);
-    let empty = f.call(
-        "setReviewFilter",
-        json!({"sessionId":first["sessionId"],"filter":"new"}),
-    );
-    assert_eq!(empty["state"], "emptyFilter");
-    let restored = f.call(
-        "setReviewFilter",
-        json!({"sessionId":first["sessionId"],"filter":"all"}),
-    );
-    assert_eq!(
-        restored["payload"]["presentationId"],
-        again["presentationId"]
-    );
+    f.park_legacy(&first["sessionId"], "new");
     f.reopen();
     let resumed = f.call("resumeSession", json!({"sessionId":first["sessionId"]}));
     assert_eq!(resumed["payload"]["mode"], "spelling");
